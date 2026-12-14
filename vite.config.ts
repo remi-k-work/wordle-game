@@ -13,6 +13,7 @@ export default defineConfig({
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
       { name: "xstate-effect", specifier: "@xstate/effect/oxlint" },
     ],
+    ignorePatterns: [],
     rules: {
       "react/rules-of-hooks": "error",
       "vite-plus/prefer-vite-plus-imports": "error",
@@ -30,6 +31,9 @@ export default defineConfig({
     },
     options: { typeAware: true, typeCheck: true },
   },
+  staged: {
+    "*": "vp check --fix",
+  },
   fmt: {
     endOfLine: "lf",
     semi: true,
@@ -38,11 +42,8 @@ export default defineConfig({
     trailingComma: "es5",
     printWidth: 160,
     sortPackageJson: false,
-    sortTailwindcss: {
-      stylesheet: "src/assets/styles/globals.css",
-      functions: ["cn", "cva"],
-    },
-    ignorePatterns: [".agents/**", ".vscode/**", "tsconfig.json", "wrangler.jsonc"],
+    sortTailwindcss: { stylesheet: "src/assets/styles/globals.css", functions: ["cn", "cva"] },
+    ignorePatterns: [".agents/**", ".vscode/**", ".scratch/**", "src/routeTree.gen.ts", "tsconfig.json"],
   },
   resolve: { tsconfigPaths: true },
   build: {
