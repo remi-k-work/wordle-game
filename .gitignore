@@ -17,9 +17,8 @@
 
 # tanstack start / vite / cloudflare
 /dist/
-/.wrangler/
+/.cloudflare/
 /.dev.vars
-/worker-configuration.d.ts
 
 # misc
 .DS_Store

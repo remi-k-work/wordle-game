@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vp dev",
-    "build": "vp build",
+    "dev": "cf dev",
+    "build": "cf build",
     "start": "vp preview",
     "preview": "vp preview",
     "lint": "vp lint",
@@ -25,9 +25,9 @@
     "db:migrate": "vpx ./src/seed/run-migrations.ts",
     "cloudflare-plan-proof": "vpx ./src/seed/cloudflare-plan-proof.ts",
     "riddle-prompt-ab": "vpx ./src/seed/riddle-prompt-ab.ts",
-    "upload": "npm run build && wrangler versions upload --preview-alias staging",
-    "deploy": "npm run build && wrangler deploy",
-    "cf-typegen": "wrangler types",
+    "upload": "cf workers versions create --preview-alias staging",
+    "deploy": "cf deploy",
+    "cf-typegen": "cf workers types",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs && git config --local core.hooksPath .vite-hooks"
   },
   "dependencies": {
@@ -59,7 +59,7 @@
     "xstate": "^6.0.0-beta.12"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.70.1",
+    "@cloudflare/vite-plugin": "^2.0.0",
     "@effect/tsgo": "^0.78.0",
     "@effect/vitest": "^4.2.1",
     "@tailwindcss/vite": "^4.3.5",
@@ -68,14 +68,14 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
+    "cf": "^1.1.0",
     "dotenv": "^18.0.10",
     "gt": "^2.29.0",
     "tailwindcss": "^4",
     "typescript": "^7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
     "vite-plus": "1.10.0",
-    "vitest": "5.1.2",
-    "wrangler": "^4.173.1"
+    "vitest": "5.1.2"
   },
   "overrides": {
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",

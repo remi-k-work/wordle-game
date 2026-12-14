@@ -33,7 +33,7 @@ This repository serves as a showcase for production-grade functional programming
 - `npm run lint` — lint with [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) (config: `.oxlintrc.json`). Includes the [Effect recommended preset](https://effect.website/docs/v4/getting-started/devtools#oxlint) via `oxlint-tsgolint`, plus `react`, `react-hooks`, `jsx-a11y`, `import`, `typescript`, and `vitest` plugins.
 - `npm run type-check` — `tsc --noEmit` (TypeScript 7 via `@effect/tsgo`).
 - `npm test` — Vitest.
-- `npm run build` / `npm run deploy` — Cloudflare production build, then `wrangler deploy`.
+- `npm run build` / `npm run deploy` — Cloudflare production build, then `cf deploy`.
 
 ### 🌐 Translations
 
