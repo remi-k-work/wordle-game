@@ -1,9 +1,10 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
+import { Atom } from "effect/reactivity";
 import { createEffectActor, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
-import { highScoreMachine } from "@/features/high-score/machines/high-score";
+import { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
 import { RpcHighScore } from "@/features/high-score/rpc/requests";
 
@@ -15,8 +16,18 @@ import type { HighScoreEntry } from "@/features/high-score/domain/models";
 // showing toasts or writing atoms.
 const calls: string[] = [];
 
+// The success action writes to the modal send atom; recording here keeps the
+// test free of an AtomRegistry while making the outcome observable. The injected
+// atom is never written because the action is overridden
+const machine = makeHighScoreMachine({
+  modalSend: Atom.writable(
+    () => undefined,
+    () => {}
+  ),
+});
+
 const makeMachine = () =>
-  highScoreMachine.provide({
+  machine.provide({
     actions: {
       onSuccess: () => Effect.sync(() => void calls.push("success")),
       onNoLongerQualified: () => Effect.sync(() => void calls.push("noLongerQualified")),
@@ -28,10 +39,7 @@ const makeMachine = () =>
 // Instead of overriding the actors, inject the protocol-faithful RPC test client
 // (Step 5a): the real actor logic runs against fixed handler results, so the
 // machine -> actor -> RPC path is exercised rather than a hand-rolled fake.
-const makeClientLayer = (
-  top10: Effect.Effect<ReadonlyArray<HighScoreEntry>>,
-  addNew: Effect.Effect<Option.Option<number>>
-) =>
+const makeClientLayer = (top10: Effect.Effect<ReadonlyArray<HighScoreEntry>>, addNew: Effect.Effect<Option.Option<number>>) =>
   RpcHighScoreClient.layerTest.pipe(
     Layer.provide(
       RpcHighScore.toLayer({

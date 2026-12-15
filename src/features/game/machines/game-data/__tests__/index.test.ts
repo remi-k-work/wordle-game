@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
 import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
-import { gameDataMachine } from "@/features/game/machines/game-data";
+import { makeGameDataMachine } from "@/features/game/machines/game-data";
 import { EmptySolutionsError } from "@/features/game/machines/game-data/errors";
 
 // types
@@ -60,14 +60,14 @@ const recordingActions = {
   onGameDataFailed: ({ operation }: { operation: GameDataOperation }) => Effect.sync(() => void failures.push(operation)),
 };
 
-const machine = gameDataMachine.provide({
+const machine = makeGameDataMachine().provide({
   actors: { onLoadingActor: loadOk, selectSecretWordActor: pickWord },
   actions: recordingActions,
 });
 
 // A zero delay turns the deadline into "the next tick", so a hung actor reaches
 // `failure` without the test waiting on the real 30s timeout
-const timedOutMachine = gameDataMachine.provide({
+const timedOutMachine = makeGameDataMachine().provide({
   delays: { gameDataTimeout: 0 },
   actors: { onLoadingActor: hang, selectSecretWordActor: pickWord },
   actions: recordingActions,
@@ -114,7 +114,7 @@ describe("gameDataMachine", () => {
     Effect.gen(function* () {
       failures.length = 0;
       const actor = yield* createEffectActor(
-        gameDataMachine.provide({
+        makeGameDataMachine().provide({
           actors: { onLoadingActor: loadFailsOnce(), selectSecretWordActor: pickWord },
           actions: recordingActions,
         })
@@ -136,7 +136,7 @@ describe("gameDataMachine", () => {
       failures.length = 0;
       chosenWords.length = 0;
       const actor = yield* createEffectActor(
-        gameDataMachine.provide({
+        makeGameDataMachine().provide({
           actors: { onLoadingActor: loadOk, selectSecretWordActor: pickFailsOnce() },
           actions: recordingActions,
         })

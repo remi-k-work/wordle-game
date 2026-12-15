@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { createEffectActor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
-import { gameSettingsMachine } from "@/features/settings/machines/game-settings";
+import { makeGameSettingsMachine } from "@/features/settings/machines/game-settings";
 
 // constants
 import { INITIAL_GAME_SETTINGS } from "@/features/settings/machines/game-settings/constants";
@@ -12,7 +12,7 @@ import { INITIAL_GAME_SETTINGS } from "@/features/settings/machines/game-setting
 // cover the machine's own transitions, so the fan-out is recorded instead.
 const toggles: string[] = [];
 
-const machine = gameSettingsMachine.provide({
+const machine = makeGameSettingsMachine().provide({
   actions: {
     onSolutionsLanguageToggled: ({ solutionsLanguage }) => Effect.sync(() => void toggles.push(solutionsLanguage)),
   },

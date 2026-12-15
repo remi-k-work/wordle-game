@@ -4,12 +4,16 @@ import { Atom } from "effect/reactivity";
 import { createActorAtoms } from "@xstate/effect/atom";
 import { RuntimeAtom } from "@/lib/runtime-client";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
-import { highScoreMachine } from "@/features/high-score/machines/high-score";
+import { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
 import { createMachineState } from "@/lib/machine-atoms";
+import { modalMachineSendAtom } from "@/state/modal";
 
 // types
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 
+// Production points the high score at the module-scope modal; a composition root
+// builds the same machine with one game instance's modal
+const highScoreMachine = makeHighScoreMachine({ modalSend: modalMachineSendAtom });
 const highScoreMachineBag = createActorAtoms(RuntimeAtom, highScoreMachine);
 export const { snapshot: highScoreMachineAtom, send: highScoreMachineSendAtom } = createMachineState(highScoreMachine, highScoreMachineBag);
 

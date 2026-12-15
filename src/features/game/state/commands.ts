@@ -101,3 +101,10 @@ export interface GameCommandsShape {
 export const GameCommands = Context.Reference<GameCommandsShape>("GameCommands", {
   defaultValue: () => ({ requestNextWord, endPuzzle, forfeitRun, applySolutionsLanguage, publishSecretWord, publishGameData }),
 });
+
+// The protocol a machine action fans out through: when a composition root
+// injected one game instance's commands, use them; otherwise resolve the
+// production default. The reference resolves at run time, so a machine module may
+// import this before `commands.ts` has finished evaluating without tripping the
+// `actions -> commands -> state` cycle.
+export const resolveGameCommands = (commands?: GameCommandsShape): Effect.Effect<GameCommandsShape> => (commands ? Effect.succeed(commands) : GameCommands);
