@@ -12,33 +12,62 @@ import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracke
 import { TelemetryWorkerLayer } from "@/features/telemetry/services/telemetry-worker";
 import { sharedAtomRegistry } from "@/ui/atom-registry-provider";
 
-// One memo map shared by every runtime below (and by the atom runtime factory)
-const sharedMemoMap = Layer.makeMemoMapUnsafe();
-const runtimeFactory = Atom.context({ memoMap: sharedMemoMap });
+// The service layers a caller may swap when rebuilding the runtime graph (the
+// composition root). Logging, the atom registry/KVS, and the telemetry
+// hub/tracer are part of the shape and stay fixed. Each override is typed as the
+// production layer it replaces, so a fake must provide the same service shape.
+export interface MainLayerOverrides {
+  readonly gameRpc?: typeof RpcGameClient.layer;
+  readonly highScoreRpc?: typeof RpcHighScoreClient.layer;
+  readonly overdriveHacksRpc?: typeof RpcOverdriveHacksClient.layer;
+  readonly telemetryRpc?: typeof RpcTelemetryClient.layer;
+  readonly telemetryTracker?: typeof TelemetryTracker.layer;
+}
 
 const LoggerLayer = Logger.layer([Logger.consolePretty()]);
 
 // HubTracerLayer is a custom Effect Tracer that pushes ended spans into TelemetryHub's PubSub
-const TelemetryReadyLayer = Layer.mergeAll(HubTracerLayer, RpcTelemetryClient.layer, BrowserCrypto.layer).pipe(Layer.provideMerge(TelemetryHub.layer));
+const telemetryReadyLayer = (telemetryRpc: typeof RpcTelemetryClient.layer) =>
+  Layer.mergeAll(HubTracerLayer, telemetryRpc, BrowserCrypto.layer).pipe(Layer.provideMerge(TelemetryHub.layer));
+
 const AtomReadyLayer = Layer.mergeAll(Layer.succeed(AtomRegistry.AtomRegistry, sharedAtomRegistry), Reactivity.layer, BrowserKeyValueStore.layerLocalStorage);
 
 // Basis for every client-side runtime: console logging + all RPC clients + telemetry + atoms
-const MainLayer = Layer.mergeAll(
-  LoggerLayer,
-  RpcGameClient.layer,
-  RpcHighScoreClient.layer,
-  RpcOverdriveHacksClient.layer,
-  TelemetryReadyLayer,
-  TelemetryTracker.layer,
-  AtomReadyLayer
-);
+export const makeMainLayer = (overrides: MainLayerOverrides = {}) =>
+  Layer.mergeAll(
+    LoggerLayer,
+    overrides.gameRpc ?? RpcGameClient.layer,
+    overrides.highScoreRpc ?? RpcHighScoreClient.layer,
+    overrides.overdriveHacksRpc ?? RpcOverdriveHacksClient.layer,
+    telemetryReadyLayer(overrides.telemetryRpc ?? RpcTelemetryClient.layer),
+    overrides.telemetryTracker ?? TelemetryTracker.layer,
+    AtomReadyLayer
+  );
 
-// RuntimeTelemetryStarter additionally runs the telemetry worker so the app can start collecting
-// metrics (it is the runtime used to bootstrap/seed telemetry state)
-const TelemetryStarterLayer = Layer.mergeAll(LoggerLayer, TelemetryWorkerLayer, AtomReadyLayer).pipe(Layer.provideMerge(TelemetryReadyLayer));
+// The telemetry-bootstrap runtime additionally runs the telemetry worker so the
+// app can start collecting metrics
+export const makeTelemetryStarterLayer = (overrides: Pick<MainLayerOverrides, "telemetryRpc"> = {}) =>
+  Layer.mergeAll(LoggerLayer, TelemetryWorkerLayer, AtomReadyLayer).pipe(
+    Layer.provideMerge(telemetryReadyLayer(overrides.telemetryRpc ?? RpcTelemetryClient.layer))
+  );
+
+// Builds one atom runtime and its `ManagedRuntime` over the same layer and memo
+// map. Sharing the memo map is what lets two runtimes built from it (the app
+// runtime and the telemetry starter) memoize the same telemetry services
+// instead of constructing them twice; callers that must share services pass the
+// same memo map to both calls.
+export const makeRuntime = <A, E = never>(layer: Layer.Layer<A, E, never>, memoMap: Layer.MemoMap = Layer.makeMemoMapUnsafe()) => ({
+  memoMap,
+  RuntimeAtom: Atom.context({ memoMap })(layer),
+  RuntimeClient: ManagedRuntime.make(layer, { memoMap }),
+});
+
+// Production: one memo map behind every exported runtime
+const sharedMemoMap = Layer.makeMemoMapUnsafe();
+const productionRuntime = makeRuntime(makeMainLayer(), sharedMemoMap);
 
 // RuntimeTelemetryStarter = runs the telemetry worker; RuntimeAtom = the standard app runtime
-export const RuntimeTelemetryStarter = runtimeFactory(TelemetryStarterLayer);
+export const RuntimeTelemetryStarter = Atom.context({ memoMap: sharedMemoMap })(makeTelemetryStarterLayer());
 
-export const RuntimeAtom = runtimeFactory(MainLayer);
-export const RuntimeClient = ManagedRuntime.make(MainLayer, { memoMap: sharedMemoMap });
+export const RuntimeAtom = productionRuntime.RuntimeAtom;
+export const RuntimeClient = productionRuntime.RuntimeClient;
