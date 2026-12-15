@@ -75,11 +75,17 @@ export const waitForAtom = <A>(
   });
 };
 
+// The game RPCs a scenario can override; everything left out keeps the silent
+// `None` default, so a test only pays for the content it actually drives
+export interface TestGameRuntimeOptions {
+  readonly gameRpc?: Parameters<typeof RpcGameClient.layerFake>[0];
+}
+
 // Builds one isolated game runtime per test file: fake RPC clients for every
 // feature, the silent telemetry tracker, a fresh registry, and an in-memory KVS.
 // The `ManagedRuntime` shares the atom runtime's memo map, so command effects run
 // against exactly the services and registry the machine actors use
-export const makeTestRuntime = () => {
+export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
   const registry = AtomRegistry.make();
   const store = makeMemoryKeyValueStore();
 
@@ -92,6 +98,7 @@ export const makeTestRuntime = () => {
       fetchDefinition: () => Effect.succeedNone,
       fetchRiddleAudio: () => Effect.succeedNone,
       fetchWordDefinitionAudio: () => Effect.succeedNone,
+      ...options.gameRpc,
     }),
     RpcHighScoreClient.layerFake({}),
     RpcTelemetryClient.layerFake({}),
