@@ -75,10 +75,11 @@ export const waitForAtom = <A>(
   });
 };
 
-// The game RPCs a scenario can override; everything left out keeps the silent
-// `None` default, so a test only pays for the content it actually drives
+// The RPCs a scenario can override; everything left out keeps the silent
+// `None`/failing defaults, so a test only pays for the content it actually drives
 export interface TestGameRuntimeOptions {
   readonly gameRpc?: Parameters<typeof RpcGameClient.layerFake>[0];
+  readonly highScoreRpc?: Parameters<typeof RpcHighScoreClient.layerFake>[0];
 }
 
 // Builds one isolated game runtime per test file: fake RPC clients for every
@@ -100,7 +101,7 @@ export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
       fetchWordDefinitionAudio: () => Effect.succeedNone,
       ...options.gameRpc,
     }),
-    RpcHighScoreClient.layerFake({}),
+    RpcHighScoreClient.layerFake({ ...options.highScoreRpc }),
     RpcTelemetryClient.layerFake({}),
     RpcOverdriveHacksClient.layerFake({}),
     TelemetryTracker.layerTest,
