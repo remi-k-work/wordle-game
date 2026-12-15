@@ -21,29 +21,34 @@ import type { GameData } from "@/features/game/machines/game-data/models";
 // Imported only by action implementation files (never by state modules), which
 // keeps the `actions -> commands -> state -> machine -> actions` import cycle
 // safe: every imported binding is touched only when a command actually runs.
+// The constant commands use `Effect.suspend` so that the send atoms are read at
+// run time too; building them eagerly at module scope would capture whatever the
+// cycle had initialized when this module first evaluated.
 
 // A word is requested both when a run starts and between words: close any open modal and ask game-data to pick the next word
-export const requestNextWord = Effect.all(
-  [Atom.set(modalMachineSendAtom, { type: "closed" }), Atom.set(gameDataMachineSendAtom, { type: "nextWordRequested" })],
-  {
+export const requestNextWord = Effect.suspend(() =>
+  Effect.all([Atom.set(modalMachineSendAtom, { type: "closed" }), Atom.set(gameDataMachineSendAtom, { type: "nextWordRequested" })], {
     discard: true,
-  }
+  })
 );
 
 // A word ended (won or lost): stop the overdrive hacks and show the status modal
-export const endPuzzle = Effect.all(
-  [Atom.set(overdriveHacksMachineSendAtom, { type: "puzzleEnded" }), Atom.set(modalMachineSendAtom, { type: "opened", modalType: "status" })],
-  { discard: true }
+export const endPuzzle = Effect.suspend(() =>
+  Effect.all([Atom.set(overdriveHacksMachineSendAtom, { type: "puzzleEnded" }), Atom.set(modalMachineSendAtom, { type: "opened", modalType: "status" })], {
+    discard: true,
+  })
 );
 
 // The active run is forfeited: abandon the word challenge, stop the overdrive hacks, and show the status modal
-export const forfeitRun = Effect.all(
-  [
-    Atom.set(wordChallengeMachineSendAtom, { type: "runForfeited" }),
-    Atom.set(overdriveHacksMachineSendAtom, { type: "puzzleEnded" }),
-    Atom.set(modalMachineSendAtom, { type: "opened", modalType: "status" }),
-  ],
-  { discard: true }
+export const forfeitRun = Effect.suspend(() =>
+  Effect.all(
+    [
+      Atom.set(wordChallengeMachineSendAtom, { type: "runForfeited" }),
+      Atom.set(overdriveHacksMachineSendAtom, { type: "puzzleEnded" }),
+      Atom.set(modalMachineSendAtom, { type: "opened", modalType: "status" }),
+    ],
+    { discard: true }
+  )
 );
 
 // A language change abandons every in-flight feature machine and reloads the game data for the new language
