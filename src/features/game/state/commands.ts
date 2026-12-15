@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { Effect } from "effect";
+import { Context, Effect } from "effect";
 import { Atom } from "effect/reactivity";
 import { modalMachineSendAtom } from "@/state/modal";
 import { runSessionMachineSendAtom } from "@/features/game/state/run-session";
@@ -78,3 +78,26 @@ export const publishSecretWord = ({ theSecretWord }: { theSecretWord: TheSecretW
 // The dictionary finished loading for the current language (no word yet — idle)
 export const publishGameData = ({ dictionary }: { dictionary: GameData["dictionary"] }) =>
   Atom.set(wordChallengeMachineSendAtom, { type: "gameDataLoaded", dictionary });
+
+// The protocol as an Effect reference: machine actions depend on this instead of
+// importing the functions above, so a composition root (Step 9) can override it
+// with commands bound to one game instance. The default is the production
+// protocol, which reads the module-scope send atoms at call time.
+//
+// A `Context.Reference` (not a `Context.Service` plus layer) is deliberate: a
+// provider layer would have to sit in the runtime layer, but the runtime module
+// is imported by the very state modules these commands write to, recreating the
+// `runtime -> commands -> state -> runtime` cycle that the lazy `Effect.suspend`
+// commands exist to avoid.
+export interface GameCommandsShape {
+  readonly requestNextWord: typeof requestNextWord;
+  readonly endPuzzle: typeof endPuzzle;
+  readonly forfeitRun: typeof forfeitRun;
+  readonly applySolutionsLanguage: typeof applySolutionsLanguage;
+  readonly publishSecretWord: typeof publishSecretWord;
+  readonly publishGameData: typeof publishGameData;
+}
+
+export const GameCommands = Context.Reference<GameCommandsShape>("GameCommands", {
+  defaultValue: () => ({ requestNextWord, endPuzzle, forfeitRun, applySolutionsLanguage, publishSecretWord, publishGameData }),
+});

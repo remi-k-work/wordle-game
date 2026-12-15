@@ -6,7 +6,7 @@ import { telemetryAttributes } from "@/features/telemetry/state/telemetry-attrib
 import { runResultAtom } from "@/features/game/state/run-session";
 import { gameSettingsSolutionsLanguageAtom } from "@/features/settings/state/game-settings";
 import { highScoreMachineSendAtom } from "@/features/high-score/state/high-score";
-import { endPuzzle, forfeitRun, requestNextWord } from "@/features/game/state/commands";
+import { GameCommands } from "@/features/game/state/commands";
 
 // types
 import type { ActionArgs, ActionImplementations } from "@/lib/machine-setup";
@@ -47,7 +47,7 @@ export const actions: ActionImplementations<typeof Actions> = {
 
   // The cross-machine fan-outs live in state/commands, so the run session's own
   // action bodies stay limited to its telemetry, result, and high-score duties
-  requestNextWord: () => requestNextWord,
-  endPuzzle: () => endPuzzle,
-  forfeitRun: () => forfeitRun,
+  requestNextWord: () => Effect.flatMap(GameCommands, (commands) => commands.requestNextWord),
+  endPuzzle: () => Effect.flatMap(GameCommands, (commands) => commands.endPuzzle),
+  forfeitRun: () => Effect.flatMap(GameCommands, (commands) => commands.forfeitRun),
 };
