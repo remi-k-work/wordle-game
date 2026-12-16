@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { Context, Effect, Layer, Option } from "effect";
+import { Context, Effect, Layer } from "effect";
 import { OpenAiClient } from "@effect/ai-openai-compat/OpenAiClient";
 import { OpenRouterClient } from "@effect/ai-openrouter/OpenRouterClient";
 import { AiClientsWithHttp } from "@/domain/fallback-plan";
@@ -12,69 +12,51 @@ import type { SolutionsLanguage, TheSecretWord } from "@/features/game/domain/mo
 import type { WordChallenge } from "@/features/game/machines/word-challenge/models";
 import type { WordMeta } from "@/features/game/machines/word-meta/models";
 
-// The AI-backed enrichment surface; the service shape keeps the settle-to-`None`
-// policy and the AI-off fallback strings in one place, so both RPC handlers are
-// wiring only; kept private: consumers reach it structurally
-interface WordEnrichmentShape {
-  readonly riddle: (
-    theSecretWord: TheSecretWord,
-    solutionsLanguage: SolutionsLanguage,
-    wordDefinition: WordMeta["wordDefinition"]
-  ) => Effect.Effect<Option.Option<string>>;
+// AI-backed enrichment; the shape is inferred from `make`, which keeps the settle policy and AI-off fallbacks in one place
+export class WordEnrichment extends Context.Service<WordEnrichment>()("WordEnrichment", {
+  make: Effect.gen(function* () {
+    // ExecutionPlan hides the generator's requirement (step layers are `Layer.Any`), so re-provide the captured clients and AI switch per call
+    const openAiClient = yield* OpenAiClient;
+    const openRouterClient = yield* OpenRouterClient;
+    const aiSwitch = yield* AiSwitch;
 
-  readonly override: (
-    theSecretWord: TheSecretWord,
-    wordDefinition: WordMeta["wordDefinition"],
-    theRiddle: WordMeta["theRiddle"],
-    wordleGuesses: WordChallenge["wordleGuesses"],
-    solutionsLanguage: SolutionsLanguage
-  ) => Effect.Effect<Option.Option<string>>;
-}
+    const provideDeps = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      effect.pipe(
+        Effect.provideService(OpenAiClient, openAiClient),
+        Effect.provideService(OpenRouterClient, openRouterClient),
+        Effect.provideService(AiSwitch, aiSwitch)
+      );
 
-export class WordEnrichment extends Context.Service<WordEnrichment, WordEnrichmentShape>()("WordEnrichment") {
-  static readonly layer = Layer.effect(
-    WordEnrichment,
-    Effect.gen(function* () {
-      // The generators apply `makeFallbackPlan` internally, whose step layers
-      // need the provider clients in context; `ExecutionPlan` types those step
-      // layers as `Layer.Any`, which hides the requirement (the generated
-      // effect is typed `R = never`), so the dependencies are captured once
-      // here and supplied per generation; this is what lets the handlers drop
-      // their own `AiClientsWithHttp` provide while keeping one shared client per
-      // runtime; the AI switch follows the same rule: `withAiEnabled` reads the
-      // reference at call time, so the config-backed value read by the layer
-      // has to be supplied to each generation too
-      const openAiClient = yield* OpenAiClient;
-      const openRouterClient = yield* OpenRouterClient;
-      const aiSwitch = yield* AiSwitch;
+    return {
+      riddle: (theSecretWord: TheSecretWord, solutionsLanguage: SolutionsLanguage, wordDefinition: WordMeta["wordDefinition"]) =>
+        provideDeps(
+          withAiFallback(generateRiddle(theSecretWord, solutionsLanguage, wordDefinition), Effect.succeedSome("No riddle available in the AI off mode."))
+        ),
 
-      const provideDeps = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-        effect.pipe(
-          Effect.provideService(OpenAiClient, openAiClient),
-          Effect.provideService(OpenRouterClient, openRouterClient),
-          Effect.provideService(AiSwitch, aiSwitch)
-        );
+      override: (
+        theSecretWord: TheSecretWord,
+        wordDefinition: WordMeta["wordDefinition"],
+        theRiddle: WordMeta["theRiddle"],
+        wordleGuesses: WordChallenge["wordleGuesses"],
+        solutionsLanguage: SolutionsLanguage
+      ) =>
+        provideDeps(
+          withAiFallback(
+            generateOverride(theSecretWord, wordDefinition, theRiddle, wordleGuesses, solutionsLanguage),
+            Effect.succeedSome("No override available in the AI off mode.")
+          )
+        ),
+    } as const;
+  }),
+}) {
+  // Production: `make` with its clients wired in — `Layer<WordEnrichment, ConfigError, never>`
+  static readonly layer = Layer.effect(this, this.make).pipe(Layer.provide(AiClientsWithHttp), Layer.provide(AiSwitchLayer));
 
-      return WordEnrichment.of({
-        riddle: (theSecretWord, solutionsLanguage, wordDefinition) =>
-          provideDeps(
-            withAiFallback(generateRiddle(theSecretWord, solutionsLanguage, wordDefinition), Effect.succeedSome("No riddle available in the AI off mode."))
-          ),
+  // Same `make` with the clients left open, so a test that forgets a fake fails to compile — `Layer<WordEnrichment, never, OpenAiClient | OpenRouterClient>`
+  static readonly layerWithoutDependencies = Layer.effect(this, this.make);
 
-        override: (theSecretWord, wordDefinition, theRiddle, wordleGuesses, solutionsLanguage) =>
-          provideDeps(
-            withAiFallback(
-              generateOverride(theSecretWord, wordDefinition, theRiddle, wordleGuesses, solutionsLanguage),
-              Effect.succeedSome("No override available in the AI off mode.")
-            )
-          ),
-      });
-    })
-  ).pipe(Layer.provide(AiClientsWithHttp), Layer.provide(AiSwitchLayer));
-
-  // Test-only: fixed enrichment values unless a fixture overrides a method, so
-  // handler tests never touch the network, the AI provider layers, or API keys
-  static readonly layerTest = (fixtures: Partial<WordEnrichmentShape> = {}) =>
+  // Test-only: fixed values, so handler tests never touch the network, providers, or API keys
+  static readonly layerTest = (fixtures: Partial<WordEnrichment["Service"]> = {}) =>
     Layer.succeed(
       WordEnrichment,
       WordEnrichment.of({
