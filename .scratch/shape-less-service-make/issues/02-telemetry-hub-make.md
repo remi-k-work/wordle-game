@@ -4,9 +4,18 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** completed
 
-- [ ] Declared shape-less with `make`, `as const`, inline parameter annotations, one-line comments.
-- [ ] Keeps a single `layer`; no `layerWithoutDependencies` is added (it would be identical).
-- [ ] A test drives the real `make` and asserts fan-out to a subscriber and shutdown on scope close.
-- [ ] `layerTest` unchanged; full gate passes.
+- [x] Declared shape-less with `make`, `as const`, inline parameter annotations, one-line comments.
+- [x] Keeps a single `layer`; no `layerWithoutDependencies` is added (it would be identical).
+- [x] A test drives the real `make` and asserts fan-out to a subscriber and shutdown on scope close.
+- [x] `layerTest` unchanged; full gate passes.
+
+## Comments
+
+Implemented as the second change set of the rollout.
+
+- `TelemetryHub` is now shape-less (`Context.Service<TelemetryHub>()("TelemetryHub", { make })`), returns `{ spanPubSub } as const`, and carries one-line comments; the hand-written shape interface is gone.
+- `layer` is a single `Layer.effect(this, this.make)` with no `layerWithoutDependencies` (its `make` has no requirements).
+- New `describe("TelemetryHub.layer")` drives the real `make`: a published span reaches a subscriber, and `PubSub.isShutdown` flips to `true` once the layer's scope closes. `layerTest` and its test are unchanged.
+- Gate: type-check, lint, format, and the full suite (157 tests / 40 files) all pass.
