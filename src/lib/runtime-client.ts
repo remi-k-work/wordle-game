@@ -1,5 +1,6 @@
 // services, features, and other libraries
 import { Layer, Logger, ManagedRuntime } from "effect";
+import { KeyValueStore } from "effect/persistence";
 import { Atom, AtomRegistry, Reactivity } from "effect/reactivity";
 import { BrowserCrypto, BrowserKeyValueStore } from "@effect/platform-browser";
 import { RpcGameClient } from "@/features/game/rpc/client";
@@ -13,15 +14,18 @@ import { TelemetryWorkerLayer } from "@/features/telemetry/services/telemetry-wo
 import { sharedAtomRegistry } from "@/ui/atom-registry-provider";
 
 // The service layers a caller may swap when rebuilding the runtime graph (the
-// composition root). Logging, the atom registry/KVS, and the telemetry
-// hub/tracer are part of the shape and stay fixed. Each override is typed as the
-// production layer it replaces, so a fake must provide the same service shape.
+// composition root). Logging and the telemetry hub/tracer are part of the shape
+// and stay fixed. Each override is typed as the production layer it replaces, so
+// a fake must provide the same service shape. The atom registry and KVS default
+// to the browser singletons; tests substitute an isolated pair.
 export interface MainLayerOverrides {
   readonly gameRpc?: typeof RpcGameClient.layer;
   readonly highScoreRpc?: typeof RpcHighScoreClient.layer;
   readonly overdriveHacksRpc?: typeof RpcOverdriveHacksClient.layer;
   readonly telemetryRpc?: typeof RpcTelemetryClient.layer;
   readonly telemetryTracker?: typeof TelemetryTracker.layer;
+  readonly atomRegistry?: Layer.Layer<AtomRegistry.AtomRegistry>;
+  readonly keyValueStore?: Layer.Layer<KeyValueStore.KeyValueStore>;
 }
 
 const LoggerLayer = Logger.layer([Logger.consolePretty()]);
@@ -30,7 +34,15 @@ const LoggerLayer = Logger.layer([Logger.consolePretty()]);
 const telemetryReadyLayer = (telemetryRpc: typeof RpcTelemetryClient.layer) =>
   Layer.mergeAll(HubTracerLayer, telemetryRpc, BrowserCrypto.layer).pipe(Layer.provideMerge(TelemetryHub.layer));
 
-const AtomReadyLayer = Layer.mergeAll(Layer.succeed(AtomRegistry.AtomRegistry, sharedAtomRegistry), Reactivity.layer, BrowserKeyValueStore.layerLocalStorage);
+const sharedRegistryLayer = Layer.succeed(AtomRegistry.AtomRegistry, sharedAtomRegistry);
+const AtomReadyLayer = Layer.mergeAll(sharedRegistryLayer, Reactivity.layer, BrowserKeyValueStore.layerLocalStorage);
+
+// Rebuilds the atom base with the caller's substitutes; the production default
+// stays the exact same layer graph (and therefore the same memoized services)
+const makeAtomReadyLayer = ({ atomRegistry, keyValueStore }: MainLayerOverrides) =>
+  atomRegistry === undefined && keyValueStore === undefined
+    ? AtomReadyLayer
+    : Layer.mergeAll(atomRegistry ?? sharedRegistryLayer, Reactivity.layer, keyValueStore ?? BrowserKeyValueStore.layerLocalStorage);
 
 // Basis for every client-side runtime: console logging + all RPC clients + telemetry + atoms
 export const makeMainLayer = (overrides: MainLayerOverrides = {}) =>
@@ -41,7 +53,7 @@ export const makeMainLayer = (overrides: MainLayerOverrides = {}) =>
     overrides.overdriveHacksRpc ?? RpcOverdriveHacksClient.layer,
     telemetryReadyLayer(overrides.telemetryRpc ?? RpcTelemetryClient.layer),
     overrides.telemetryTracker ?? TelemetryTracker.layer,
-    AtomReadyLayer
+    makeAtomReadyLayer(overrides)
   );
 
 // The telemetry-bootstrap runtime additionally runs the telemetry worker so the

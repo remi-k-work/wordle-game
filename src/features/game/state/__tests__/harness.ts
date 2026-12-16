@@ -1,20 +1,19 @@
 // services, features, and other libraries
-import { Deferred, Duration, Effect, Layer, ManagedRuntime, Schema } from "effect";
+import { Deferred, Duration, Effect, Layer, Schema } from "effect";
 import { KeyValueStore } from "effect/persistence";
-import { Atom, AtomRegistry, Reactivity } from "effect/reactivity";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { RpcGameClient } from "@/features/game/rpc/client";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
 import { RpcOverdriveHacksClient } from "@/features/overdrive-hacks/rpc/client";
 import { RpcTelemetryClient } from "@/features/telemetry/rpc/client";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
+import { makeMainLayer, makeRuntime } from "@/lib/runtime-client";
+import { createGameState } from "@/state/create-game-state";
 
-// The cross-machine protocol in `commands.ts` is only reachable through the real
-// state atoms, which capture `RuntimeAtom` from `@/lib/runtime-client` at module
-// scope. These tests replace that module with this harness, so every machine
-// boots against the same static services and the same fresh registry.
-//
-// This is the short-term seam (Step 8a). The long-term replacement is the
-// composition root sketched in `wordle-machine-architecture-step-8.md`.
+// These integration tests drive one game instance built by the real composition
+// root. `makeMainLayer` is rebuilt with fake RPCs, the silent telemetry tracker,
+// a fresh registry, and an in-memory KVS, so no test touches the browser
+// singletons and no `vi.mock` of the production module is needed.
 
 // Reported when a fan-out never reaches the expected machine state
 class AtomWaitTimeout extends Schema.TaggedError<AtomWaitTimeout, { readonly brand: unique symbol }>()("AtomWaitTimeout", {
@@ -77,21 +76,22 @@ export const waitForAtom = <A>(
 
 // The RPCs a scenario can override; everything left out keeps the silent
 // `None`/failing defaults, so a test only pays for the content it actually drives
-export interface TestGameRuntimeOptions {
+interface TestGameRuntimeOptions {
   readonly gameRpc?: Parameters<typeof RpcGameClient.layerFake>[0];
   readonly highScoreRpc?: Parameters<typeof RpcHighScoreClient.layerFake>[0];
 }
 
-// Builds one isolated game runtime per test file: fake RPC clients for every
-// feature, the silent telemetry tracker, a fresh registry, and an in-memory KVS.
-// The `ManagedRuntime` shares the atom runtime's memo map, so command effects run
-// against exactly the services and registry the machine actors use
+// Builds one isolated game instance per test file on the real composition root:
+// the main layer is rebuilt with fake RPC clients for every feature, the silent
+// telemetry tracker, a fresh registry, and an in-memory KVS. The `ManagedRuntime`
+// shares the atom runtime's memo map, so command effects run against exactly the
+// services and registry the machine actors use
 export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
   const registry = AtomRegistry.make();
   const store = makeMemoryKeyValueStore();
 
-  const testLayer = Layer.mergeAll(
-    RpcGameClient.layerFake({
+  const layer = makeMainLayer({
+    gameRpc: RpcGameClient.layerFake({
       fetchSolutions: () => Effect.succeedNone,
       fetchDictionary: () => Effect.succeedNone,
       fetchKeypad: () => Effect.succeedNone,
@@ -101,18 +101,17 @@ export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
       fetchWordDefinitionAudio: () => Effect.succeedNone,
       ...options.gameRpc,
     }),
-    RpcHighScoreClient.layerFake({ ...options.highScoreRpc }),
-    RpcTelemetryClient.layerFake({}),
-    RpcOverdriveHacksClient.layerFake({}),
-    TelemetryTracker.layerTest,
-    Reactivity.layer,
-    Layer.succeed(AtomRegistry.AtomRegistry, registry),
-    Layer.succeed(KeyValueStore.KeyValueStore, store)
-  );
+    highScoreRpc: RpcHighScoreClient.layerFake({ ...options.highScoreRpc }),
+    overdriveHacksRpc: RpcOverdriveHacksClient.layerFake({}),
+    telemetryRpc: RpcTelemetryClient.layerFake({}),
+    telemetryTracker: TelemetryTracker.layerTest,
+    atomRegistry: Layer.succeed(AtomRegistry.AtomRegistry, registry),
+    keyValueStore: Layer.succeed(KeyValueStore.KeyValueStore, store),
+  });
 
-  const memoMap = Layer.makeMemoMapUnsafe();
-  const RuntimeAtom = Atom.context({ memoMap })(testLayer);
-  const RuntimeClient = ManagedRuntime.make(testLayer, { memoMap });
+  const { RuntimeAtom, RuntimeClient } = makeRuntime(layer);
+  // Tests never exercise telemetry, so a static session id is enough
+  const state = createGameState(RuntimeAtom, { sessionId: Atom.make("test-session") });
 
   const runCommand = <A, E>(command: Effect.Effect<A, E, AtomRegistry.AtomRegistry>): Promise<A> => RuntimeClient.runPromise(command);
 
@@ -121,16 +120,5 @@ export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
     registry.dispose();
   };
 
-  return {
-    registry,
-    RuntimeAtom,
-    // `player.ts` keys its session atom off the telemetry-bootstrap runtime; the
-    // test graph only needs the same KVS and registry, so the same runtime serves
-    RuntimeTelemetryStarter: RuntimeAtom,
-    RuntimeClient,
-    runCommand,
-    dispose,
-  };
+  return { registry, state, runCommand, dispose };
 };
-
-export type TestGameRuntime = ReturnType<typeof makeTestRuntime>;

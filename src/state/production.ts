@@ -97,7 +97,3 @@ export const {
   runActionAtom,
   overdriveHacksCanApplyHackAtom,
 } = gameState;
-
-// The production-bound protocol, kept as named exports until the state tests
-// move to `createGameState` in Step 9g
-export const { applySolutionsLanguage, endPuzzle, forfeitRun, publishGameData, publishSecretWord, requestNextWord } = gameState.commands;
