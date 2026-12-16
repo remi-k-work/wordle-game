@@ -1,52 +1,48 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import { Atom } from "effect/reactivity";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { createEffectActor, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
 import { RpcHighScore } from "@/features/high-score/rpc/requests";
+import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
 
 // types
 import type { HighScoreEntry } from "@/features/high-score/domain/models";
+import type { HighScoreToast } from "@/features/high-score/machines/high-score";
 
-// The qualification and submission actors do real RPC work; these tests drive
-// the machine's own transitions and record the action outcomes instead of
-// showing toasts or writing atoms.
-const calls: string[] = [];
+// The qualification and submission actors do real RPC work; injecting the
+// protocol-faithful RPC test client (Step 5a) exercises the machine -> actor ->
+// RPC path rather than a hand-rolled fake. The toast sink is injected too, so the
+// outcome actions run for real and the test observes the copy they show
+const toasts: HighScoreToast[] = [];
 
-// The success action writes to the modal send atom; recording here keeps the
-// test free of an AtomRegistry while making the outcome observable. The injected
-// atom is never written because the action is overridden
 const machine = makeHighScoreMachine({
   modalSend: Atom.writable(
     () => undefined,
     () => {}
   ),
+  showToast: (toast) => void toasts.push(toast),
 });
 
-const makeMachine = () =>
-  machine.provide({
-    actions: {
-      onSuccess: () => Effect.sync(() => void calls.push("success")),
-      onNoLongerQualified: () => Effect.sync(() => void calls.push("noLongerQualified")),
-      onFailure: () => Effect.sync(() => void calls.push("failure")),
-      showHighScoreModal: () => Effect.sync(() => void calls.push("modal")),
-    },
-  });
-
-// Instead of overriding the actors, inject the protocol-faithful RPC test client
-// (Step 5a): the real actor logic runs against fixed handler results, so the
-// machine -> actor -> RPC path is exercised rather than a hand-rolled fake.
+// The actions are a typed `ActionImplementations` record, so the machine's
+// requirements include the AtomRegistry and TelemetryTracker even though the
+// asserted success/qualification actions use neither; a throwaway registry and
+// the no-op tracker satisfy the type and let the real actions run
 const makeClientLayer = (top10: Effect.Effect<ReadonlyArray<HighScoreEntry>>, addNew: Effect.Effect<Option.Option<number>>) =>
-  RpcHighScoreClient.layerTest.pipe(
-    Layer.provide(
-      RpcHighScore.toLayer({
-        top10HighScores: () => top10,
-        addNewHighScore: () => addNew,
-      })
-    )
+  Layer.mergeAll(
+    RpcHighScoreClient.layerTest.pipe(
+      Layer.provide(
+        RpcHighScore.toLayer({
+          top10HighScores: () => top10,
+          addNewHighScore: () => addNew,
+        })
+      )
+    ),
+    TelemetryTracker.layerTest,
+    Layer.succeed(AtomRegistry.AtomRegistry, AtomRegistry.make())
   );
 
 const runFinished = { type: "runFinished", runScore: 100, streak: 2, solutionsLanguage: "En" } as const;
@@ -54,7 +50,7 @@ const runFinished = { type: "runFinished", runScore: 100, streak: 2, solutionsLa
 describe("highScoreMachine", () => {
   it.effect("prompts for initials when the finished run qualifies", () =>
     Effect.gen(function* () {
-      const actor = yield* createEffectActor(makeMachine());
+      const actor = yield* createEffectActor(machine);
       yield* sendAndAwait(actor, runFinished);
       yield* waitFor(actor, (current) => current.matches({ form: "enteringInitials" }));
 
@@ -62,37 +58,37 @@ describe("highScoreMachine", () => {
     }).pipe(Effect.scoped, Effect.provide(makeClientLayer(Effect.succeed([]), Effect.succeedNone)))
   );
 
-  it.effect("records the score and reaches success when the submission takes a slot", () =>
+  it.effect("records the score and shows the success toast when the submission takes a slot", () =>
     Effect.gen(function* () {
-      calls.length = 0;
-      const actor = yield* createEffectActor(makeMachine());
+      toasts.length = 0;
+      const actor = yield* createEffectActor(machine);
       yield* sendAndAwait(actor, runFinished);
       yield* waitFor(actor, (current) => current.matches({ form: "enteringInitials" }));
 
       yield* sendAndAwait(actor, { type: "initialsSubmitted", playerName: "ABC" });
       yield* waitFor(actor, (current) => current.matches("success"));
 
-      expect(calls).toEqual(["success"]);
+      expect(toasts).toEqual([{ title: "Score Recorded", description: "Good luck on your next run!" }]);
     }).pipe(Effect.scoped, Effect.provide(makeClientLayer(Effect.succeed([]), Effect.succeedSome(7))))
   );
 
-  it.effect("returns to awaiting when the submission finds the board full", () =>
+  it.effect("returns to awaiting and shows the error toast when the submission finds the board full", () =>
     Effect.gen(function* () {
-      calls.length = 0;
-      const actor = yield* createEffectActor(makeMachine());
+      toasts.length = 0;
+      const actor = yield* createEffectActor(machine);
       yield* sendAndAwait(actor, runFinished);
       yield* waitFor(actor, (current) => current.matches({ form: "enteringInitials" }));
 
       yield* sendAndAwait(actor, { type: "initialsSubmitted", playerName: "ABC" });
-      yield* waitFor(actor, (current) => current.matches("awaitingFinishedRun") && calls.length > 0);
+      yield* waitFor(actor, (current) => current.matches("awaitingFinishedRun") && toasts.length > 0);
 
-      expect(calls).toEqual(["noLongerQualified"]);
+      expect(toasts).toEqual([{ type: "error", title: "Leaderboard Updated", description: "This score no longer qualifies for the Top 10." }]);
     }).pipe(Effect.scoped, Effect.provide(makeClientLayer(Effect.succeed([]), Effect.succeedNone)))
   );
 
   it.effect("lets a newer finished run take over whatever the machine was doing", () =>
     Effect.gen(function* () {
-      const actor = yield* createEffectActor(makeMachine());
+      const actor = yield* createEffectActor(machine);
       yield* sendAndAwait(actor, runFinished);
       yield* waitFor(actor, (current) => current.matches({ form: "enteringInitials" }));
 

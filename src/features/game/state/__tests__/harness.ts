@@ -127,6 +127,10 @@ export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
   // windows would add ~11s to the run-lifecycle scenario alone
   const state = createGameState(RuntimeAtom, {
     sessionId: Atom.make("test-session"),
+    // The high score's success toast goes to the shared UI manager in production;
+    // a scenario asserts the resulting machine/atom state, not the toast, so a
+    // no-op keeps the UI runtime out of the tests
+    showToast: () => {},
     wordChallengeDelays: { revealDuration: 25, rejectedDuration: 25 },
   });
 

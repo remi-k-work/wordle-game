@@ -18,6 +18,7 @@ import { makeTelemetryAttributes } from "@/features/telemetry/state/telemetry-at
 // types
 import type { GameCommandsProvider, GameCommandsShape } from "@/features/game/machines/protocol";
 import type { WordChallengeDelays } from "@/features/game/machines/word-challenge";
+import type { ShowToast } from "@/features/high-score/machines/high-score";
 import type { RuntimeAtom } from "@/lib/runtime-client";
 
 // Builds one game instance in dependency order: global machines, settings/high
@@ -25,6 +26,8 @@ import type { RuntimeAtom } from "@/lib/runtime-client";
 // are late-bound through a provider because the protocol needs every send atom
 // while the machines that write through it are built first; actions resolve the
 // provider only when an event runs, after construction has finished.
+// `showToast` is the app's toast sink: production passes the shared manager and
+// the harness a no-op, so the machine module never imports the UI runtime.
 // `wordChallengeDelays` is a test-only seam: it shrinks the reveal/reject windows
 // so a scenario does not sleep through the real animation timings; production
 // leaves it undefined and gets the machine defaults.
@@ -32,6 +35,7 @@ export const createGameState = (
   runtime: typeof RuntimeAtom,
   options: {
     readonly sessionId: Atom.Atom<string>;
+    readonly showToast: ShowToast;
     readonly wordChallengeDelays?: WordChallengeDelays;
   }
 ) => {
@@ -49,8 +53,8 @@ export const createGameState = (
   // late-bound commands
   const gameSettings = makeGameSettingsState(runtime, { commands: commandsProvider });
 
-  // High score shows its result through this instance's modal
-  const highScore = makeHighScoreState(runtime, { modalSend: modal.modalMachineSendAtom });
+  // High score shows its result through this instance's modal and toast sink
+  const highScore = makeHighScoreState(runtime, { modalSend: modal.modalMachineSendAtom, showToast: options.showToast });
 
   // Telemetry reads the app session and this instance's language at track time
   const telemetryAttributes = makeTelemetryAttributes({

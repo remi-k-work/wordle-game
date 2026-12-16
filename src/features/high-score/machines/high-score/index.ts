@@ -1,20 +1,21 @@
 // services, features, and other libraries
 import { Option } from "effect";
 import { setup } from "./setup";
+import { makeHighScoreActors } from "./actors";
 import { makeHighScoreActions } from "./actions";
 import { runFinishedContext } from "./helpers";
 
 // types
 import type { HighScoreDeps } from "./actions";
-export type { HighScoreDeps } from "./actions";
+export type { HighScoreDeps, HighScoreToast, ShowToast } from "./actions";
 
 // constants
 import { INITIAL_HIGH_SCORE } from "./constants";
 
-// Built per instance: the success action shows the injected modal (see
-// `HighScoreDeps`)
+// Built per instance: the outcome actions notify the injected toast sink and the
+// success action shows the injected modal (see `HighScoreDeps`)
 export const makeHighScoreMachine = (deps: HighScoreDeps) =>
-  setup.extend({ actions: makeHighScoreActions(deps) }).createMachine({
+  setup.extend({ actors: makeHighScoreActors(), actions: makeHighScoreActions(deps) }).createMachine({
     id: "highScore",
     context: INITIAL_HIGH_SCORE(),
     initial: "awaitingFinishedRun",
