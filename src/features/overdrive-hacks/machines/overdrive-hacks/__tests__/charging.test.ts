@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
-import { overdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
+import { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
 
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
@@ -26,12 +26,12 @@ const recordingActions = {
   logHackFailure: () => Effect.void,
 };
 
-const empSucceedsMachine = overdriveHacksMachine.provide({
+const empSucceedsMachine = makeOverdriveHacksMachine().provide({
   actions: recordingActions,
   actors: { applyEmpHackActor: empSucceeds, applySonarHackActor: hang, applyOverrideHackActor: hang, fetchOverrideAudioActor: hang },
 });
 
-const empYieldsNoneMachine = overdriveHacksMachine.provide({
+const empYieldsNoneMachine = makeOverdriveHacksMachine().provide({
   actions: recordingActions,
   actors: { applyEmpHackActor: empYieldsNone, applySonarHackActor: hang, applyOverrideHackActor: hang, fetchOverrideAudioActor: hang },
 });

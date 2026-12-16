@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { createEffectActor, createEffectLogic } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
-import { overdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
+import { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
 
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
@@ -21,7 +21,7 @@ const synced: ReadonlyArray<string>[] = [];
 
 const hang = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.never);
 
-const machine = overdriveHacksMachine.provide({
+const machine = makeOverdriveHacksMachine().provide({
   actions: {
     syncBlockedLetters: ({ blockedLetters }) => Effect.sync(() => void synced.push(blockedLetters)),
     chargeHack: () => Effect.void,

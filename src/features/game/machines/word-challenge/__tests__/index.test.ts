@@ -3,12 +3,12 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
 import { createEffectActor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
-import { wordChallengeMachine } from "@/features/game/machines/word-challenge";
+import { makeWordChallengeMachine } from "@/features/game/machines/word-challenge";
 
 // The word challenge's actions write telemetry and notify the run session
 // through shared atoms. These tests cover the machine's own transitions, so
 // those side effects are stubbed instead of standing up the atom runtime.
-const machine = wordChallengeMachine.provide({
+const machine = makeWordChallengeMachine().provide({
   actions: {
     trackInvalidGuessSubmitted: () => Effect.void,
     trackValidGuessSubmitted: () => Effect.void,

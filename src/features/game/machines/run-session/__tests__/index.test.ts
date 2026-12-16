@@ -3,14 +3,14 @@ import { describe, expect, it } from "@effect/vitest";
 import { DateTime, Effect, Option } from "effect";
 import { createEffectActor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
-import { runSessionMachine } from "@/features/game/machines/run-session";
+import { makeRunSessionMachine } from "@/features/game/machines/run-session";
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
 import { INITIAL_WORD_CHALLENGE } from "@/features/game/machines/word-challenge/constants";
 
 // The run session's actions fan out to the other feature machines through shared
 // atoms. These tests cover the run session's own transitions, so those side
 // effects are stubbed rather than standing up the whole atom + RPC runtime.
-const machine = runSessionMachine.provide({
+const machine = makeRunSessionMachine().provide({
   actions: {
     clearFinishedRun: () => Effect.void,
     trackStartedNewRun: () => Effect.void,
