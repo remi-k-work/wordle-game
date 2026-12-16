@@ -1,11 +1,11 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Layer, Option, Redacted } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
 import { layer as openAiClientLayer } from "@effect/ai-openai-compat/OpenAiClient";
 import { layer as openRouterClientLayer } from "@effect/ai-openrouter/OpenRouterClient";
 import { AiSwitch } from "@/domain/helpers.server";
 import { WordEnrichment } from "@/services/word-enrichment.server";
+import { fakeHttpClient } from "./fake-http-client";
 
 // types
 import type { CreateResponse200 } from "@effect/ai-openai-compat/OpenAiClient";
@@ -73,17 +73,6 @@ const chatCompletion = (content: string): CreateResponse200 => ({
   choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content } }],
 });
 
-// Answers every request with the same body and records the URLs it was asked
-// for, so a test can tell which provider client actually served the generation
-const fakeTransport = (body: string, requestedUrls: Array<string>) =>
-  Layer.succeed(
-    HttpClient.HttpClient,
-    HttpClient.make((request) => {
-      requestedUrls.push(request.url);
-      return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(body, { status: 200, headers: { "content-type": "application/json" } })));
-    })
-  );
-
 // The HTTP body a provider returns for a structured generation: one chat
 // completion whose message content is the requested JSON object
 const answerWith = (content: Record<string, string>) => JSON.stringify(chatCompletion(JSON.stringify(content)));
@@ -93,23 +82,29 @@ const answerWith = (content: Record<string, string>) => JSON.stringify(chatCompl
 // `layerWithoutDependencies` still requires both clients, so dropping one fake is
 // a type error — the AI switch is overridden only to pin the mode (its
 // `Context.Reference` default already satisfies the requirement)
-const withFakeProviders = (body: string, requestedUrls: Array<string>) =>
-  WordEnrichment.layerWithoutDependencies.pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        openAiClientLayer({ apiUrl: CLOUDFLARE_AI_URL, apiKey: Redacted.make("test-key") }).pipe(Layer.provide(fakeTransport(body, requestedUrls))),
-        openRouterClientLayer({ apiKey: Redacted.make("test-key") }).pipe(Layer.provide(fakeTransport(body, requestedUrls)))
-      )
+const withFakeProviders = (body: string) => {
+  const transport = fakeHttpClient(() => new Response(body, { status: 200, headers: { "content-type": "application/json" } }));
+
+  return {
+    layer: WordEnrichment.layerWithoutDependencies.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          openAiClientLayer({ apiUrl: CLOUDFLARE_AI_URL, apiKey: Redacted.make("test-key") }).pipe(Layer.provide(transport.layer)),
+          openRouterClientLayer({ apiKey: Redacted.make("test-key") }).pipe(Layer.provide(transport.layer))
+        )
+      ),
+      Layer.provide(Layer.succeed(AiSwitch, "on"))
     ),
-    Layer.provide(Layer.succeed(AiSwitch, "on"))
-  );
+    transport,
+  };
+};
 
 // `make` captures the provider clients once and re-supplies them to every
 // generation. `ExecutionPlan` types the plan's step layers as `Layer.Any`, so a
 // dropped `provideService` still type-checks — only a run can catch it
 describe("WordEnrichment.layerWithoutDependencies", () => {
   it.effect("runs the real fallback plan for a riddle", () => {
-    const requestedUrls: Array<string> = [];
+    const { layer, transport } = withFakeProviders(answerWith({ riddle: CANNED_RIDDLE }));
 
     return Effect.gen(function* () {
       const enrichment = yield* WordEnrichment;
@@ -118,18 +113,18 @@ describe("WordEnrichment.layerWithoutDependencies", () => {
 
       // The first rung of the ladder is a Cloudflare model, so the request must
       // have gone through the OpenAI-compatible client `make` captured
-      expect(requestedUrls).toStrictEqual([`${CLOUDFLARE_AI_URL}/chat/completions`]);
-    }).pipe(Effect.provide(withFakeProviders(answerWith({ riddle: CANNED_RIDDLE }), requestedUrls)));
+      expect(transport.requests.map((request) => request.url)).toStrictEqual([`${CLOUDFLARE_AI_URL}/chat/completions`]);
+    }).pipe(Effect.provide(layer));
   });
 
   it.effect("runs the real fallback plan for an override", () => {
-    const requestedUrls: Array<string> = [];
+    const { layer, transport } = withFakeProviders(answerWith({ clue: CANNED_CLUE }));
 
     return Effect.gen(function* () {
       const enrichment = yield* WordEnrichment;
 
       expect(yield* enrichment.override("APPLE", Option.none(), Option.none(), [], "En")).toStrictEqual(Option.some(CANNED_CLUE));
-      expect(requestedUrls).toStrictEqual([`${CLOUDFLARE_AI_URL}/chat/completions`]);
-    }).pipe(Effect.provide(withFakeProviders(answerWith({ clue: CANNED_CLUE }), requestedUrls)));
+      expect(transport.requests.map((request) => request.url)).toStrictEqual([`${CLOUDFLARE_AI_URL}/chat/completions`]);
+    }).pipe(Effect.provide(layer));
   });
 });
