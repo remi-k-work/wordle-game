@@ -110,8 +110,14 @@ export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
   });
 
   const { RuntimeAtom, RuntimeClient } = makeRuntime(layer);
-  // Tests never exercise telemetry, so a static session id is enough
-  const state = createGameState(RuntimeAtom, { sessionId: Atom.make("test-session") });
+  // Tests never exercise telemetry, so a static session id is enough. The word
+  // challenge runs with shrunken reveal/reject windows: the assertions only care
+  // about the resulting state, not the animation timing, and the real 1.5s/4s
+  // windows would add ~11s to the run-lifecycle scenario alone
+  const state = createGameState(RuntimeAtom, {
+    sessionId: Atom.make("test-session"),
+    wordChallengeDelays: { revealDuration: 25, rejectedDuration: 25 },
+  });
 
   const runCommand = <A, E>(command: Effect.Effect<A, E, AtomRegistry.AtomRegistry>): Promise<A> => RuntimeClient.runPromise(command);
 

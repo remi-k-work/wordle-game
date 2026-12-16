@@ -17,6 +17,7 @@ import { makeTelemetryAttributes } from "@/features/telemetry/state/telemetry-at
 
 // types
 import type { GameCommandsProvider, GameCommandsShape } from "@/features/game/machines/protocol";
+import type { WordChallengeDelays } from "@/features/game/machines/word-challenge";
 import type { RuntimeAtom } from "@/lib/runtime-client";
 
 // Builds one game instance in dependency order: global machines, settings/high
@@ -24,7 +25,16 @@ import type { RuntimeAtom } from "@/lib/runtime-client";
 // are late-bound through a provider because the protocol needs every send atom
 // while the machines that write through it are built first; actions resolve the
 // provider only when an event runs, after construction has finished.
-export const createGameState = (runtime: typeof RuntimeAtom, options: { readonly sessionId: Atom.Atom<string> }) => {
+// `wordChallengeDelays` is a test-only seam: it shrinks the reveal/reject windows
+// so a scenario does not sleep through the real animation timings; production
+// leaves it undefined and gets the machine defaults.
+export const createGameState = (
+  runtime: typeof RuntimeAtom,
+  options: {
+    readonly sessionId: Atom.Atom<string>;
+    readonly wordChallengeDelays?: WordChallengeDelays;
+  }
+) => {
   let commands: GameCommandsShape | undefined;
   const commandsProvider: GameCommandsProvider = () => {
     if (!commands) throw new Error("Game commands are not bound yet");
@@ -57,11 +67,15 @@ export const createGameState = (runtime: typeof RuntimeAtom, options: { readonly
   });
 
   // The word challenge reports to the run session and reads its context for telemetry
-  const wordChallenge = makeWordChallengeState(runtime, {
-    runSessionSnapshot: runSession.runSessionMachineAtom,
-    runSessionSend: runSession.runSessionMachineSendAtom,
-    telemetryAttributes,
-  });
+  const wordChallenge = makeWordChallengeState(
+    runtime,
+    {
+      runSessionSnapshot: runSession.runSessionMachineAtom,
+      runSessionSend: runSession.runSessionMachineSendAtom,
+      telemetryAttributes,
+    },
+    options.wordChallengeDelays
+  );
 
   // Game data and word metadata read the instance settings
   const gameData = makeGameDataState(runtime, {

@@ -9,10 +9,10 @@ import { OVERDRIVE_HACK_COST } from "@/features/overdrive-hacks/domain/constants
 import type { Duration } from "effect";
 import type { AtomRegistry } from "effect/reactivity";
 
-// Seven reveals (one winning word + six losing guesses) at the production
-// 1.5s reveal duration already take ~11s, so leave generous headroom for a
-// loaded machine; the per-wait guards still fail fast on a stuck state
-const TEST_TIMEOUT = 45_000;
+// The harness shrinks the word-challenge reveal/reject windows to 25ms, so the
+// seven reveals in the first scenario no longer dominate the runtime; the
+// timeouts below are only guards that turn a stuck state into a readable failure
+const TEST_TIMEOUT = 20_000;
 const REVEAL_TIMEOUT = "5 seconds";
 
 // Uppercase, like the real game-content assets. The six wrong guesses use only

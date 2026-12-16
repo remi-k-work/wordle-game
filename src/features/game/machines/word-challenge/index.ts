@@ -7,15 +7,19 @@ import { addLetterContext, calculateScoreContext, removeLetterContext, saveGameD
 
 // types
 import type { WordChallengeDeps } from "./actions";
+import type { WordChallengeDelays } from "./constants";
 export type { WordChallengeDeps } from "./actions";
+export type { WordChallengeDelays } from "./constants";
 
 // constants
-import { INITIAL_WORD_CHALLENGE } from "./constants";
+import { INITIAL_WORD_CHALLENGE, WORD_CHALLENGE_DELAYS } from "./constants";
 
 // Built per instance: the actions report to the injected run session and read
-// the injected telemetry attributes (see `WordChallengeDeps`)
-export const makeWordChallengeMachine = (deps: WordChallengeDeps) =>
-  setup.extend({ actions: makeWordChallengeActions(deps) }).createMachine({
+// the injected telemetry attributes (see `WordChallengeDeps`). The delays default
+// to the production reveal/reject windows; a test may pass shorter ones so a
+// scenario does not sleep through the real animation timings.
+export const makeWordChallengeMachine = (deps: WordChallengeDeps, delays: WordChallengeDelays = WORD_CHALLENGE_DELAYS) =>
+  setup.extend({ actions: makeWordChallengeActions(deps), delays }).createMachine({
     id: "wordChallenge",
     context: INITIAL_WORD_CHALLENGE(),
     initial: "awaitingGameData",

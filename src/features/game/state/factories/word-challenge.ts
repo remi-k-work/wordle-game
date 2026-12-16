@@ -8,7 +8,7 @@ import { formatGuess } from "@/features/game/domain/formatters";
 import { createMachineState } from "@/lib/machine-atoms";
 
 // types
-import type { WordChallengeDeps } from "@/features/game/machines/word-challenge";
+import type { WordChallengeDeps, WordChallengeDelays } from "@/features/game/machines/word-challenge";
 import type { Color, Tile } from "@/features/game/domain/models";
 import type { RuntimeAtom } from "@/lib/runtime-client";
 
@@ -34,9 +34,11 @@ const secondTickAtom = Atom.readable<number>((get) => {
 const emptyRow = (): Tile[] => Array.makeBy(WORD_LENGTH, (): Tile => ({ tileKey: EMPTY_TILE_KEY, color: "" }));
 
 // The word challenge reports to one instance's run session and reads its
-// telemetry attributes; both are injected (see `WordChallengeDeps`)
-export const makeWordChallengeState = (runtime: typeof RuntimeAtom, deps: WordChallengeDeps) => {
-  const machine = makeWordChallengeMachine(deps);
+// telemetry attributes; both are injected (see `WordChallengeDeps`). The delays
+// are an optional per-instance override so tests can shrink the reveal/reject
+// windows; production leaves them at the machine defaults.
+export const makeWordChallengeState = (runtime: typeof RuntimeAtom, deps: WordChallengeDeps, delays?: WordChallengeDelays) => {
+  const machine = makeWordChallengeMachine(deps, delays);
   const wordChallengeMachineBag = createActorAtoms(runtime, machine);
   const { snapshot: wordChallengeMachineAtom, send: wordChallengeMachineSendAtom } = createMachineState(machine, wordChallengeMachineBag);
 
