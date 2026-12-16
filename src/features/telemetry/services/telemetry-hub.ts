@@ -13,7 +13,7 @@ export class TelemetryHub extends Context.Service<TelemetryHub>()("TelemetryHub"
     return { spanPubSub } as const;
   }),
 }) {
-  // Production: `make` with the PubSub's shutdown tied to the layer's scope
+  // Production: `make` as-is — its construction has no dependencies to provide
   static readonly layer = Layer.effect(this, this.make);
 
   // Test-only: an unbounded PubSub with the same fan-out but no scope-bound shutdown

@@ -14,53 +14,45 @@ const makeCaptureTracer = (spans: Array<Tracer.Span>) =>
     },
   });
 
-// The test layer only has to expose a working PubSub; these tests pin that a span
-// published through it reaches a subscriber.
+// The test layer and the real construction share one PubSub contract, so the fan-out assertion is shared too
+const fansOutPublishedSpan = (spanName: string) =>
+  Effect.gen(function* () {
+    const { spanPubSub } = yield* TelemetryHub;
+    const first = yield* PubSub.subscribe(spanPubSub);
+    const second = yield* PubSub.subscribe(spanPubSub);
+
+    // Subscribe before publishing (a PubSub delivers only to current subscribers)
+    const spans: Array<Tracer.Span> = [];
+    yield* Effect.succeed("ok").pipe(Effect.withSpan(spanName), Effect.provideService(Tracer.Tracer, makeCaptureTracer(spans)));
+
+    expect(spans).toHaveLength(1);
+    const span = spans[0];
+    expect(span.name).toBe(spanName);
+
+    yield* PubSub.publish(spanPubSub, span);
+    expect(yield* PubSub.take(first)).toBe(span);
+    expect(yield* PubSub.take(second)).toBe(span);
+  });
+
 describe("TelemetryHub.layerTest", () => {
-  it.effect("delivers a published span to a subscriber", () =>
-    Effect.gen(function* () {
-      const { spanPubSub } = yield* TelemetryHub;
-      const subscription = yield* PubSub.subscribe(spanPubSub);
-
-      // Subscribe before publishing (a PubSub delivers only to current subscribers)
-      const spans: Array<Tracer.Span> = [];
-      yield* Effect.succeed("ok").pipe(Effect.withSpan("telemetry-hub-test-span"), Effect.provideService(Tracer.Tracer, makeCaptureTracer(spans)));
-
-      expect(spans).toHaveLength(1);
-      const span = spans[0];
-      expect(span.name).toBe("telemetry-hub-test-span");
-
-      yield* PubSub.publish(spanPubSub, span);
-      const received = yield* PubSub.take(subscription);
-
-      expect(received).toBe(span);
-    }).pipe(Effect.provide(TelemetryHub.layerTest))
+  it.effect("fans a published span out to every subscriber", () =>
+    fansOutPublishedSpan("telemetry-hub-test-span").pipe(Effect.provide(TelemetryHub.layerTest))
   );
 });
 
-// The real `make`, not a copy: the same construction the runtime uses, with the
-// PubSub's shutdown tied to the layer's scope.
+// The real `make`, built through `layer` exactly as production does
 describe("TelemetryHub.layer", () => {
-  it.effect("delivers a published span to a subscriber", () =>
-    Effect.gen(function* () {
-      const { spanPubSub } = yield* TelemetryHub;
-      const subscription = yield* PubSub.subscribe(spanPubSub);
-
-      const spans: Array<Tracer.Span> = [];
-      yield* Effect.succeed("ok").pipe(Effect.withSpan("telemetry-hub-live-span"), Effect.provideService(Tracer.Tracer, makeCaptureTracer(spans)));
-
-      expect(spans).toHaveLength(1);
-      yield* PubSub.publish(spanPubSub, spans[0]);
-      const received = yield* PubSub.take(subscription);
-
-      expect(received).toBe(spans[0]);
-    }).pipe(Effect.provide(TelemetryHub.layer))
+  it.effect("fans a published span out to every subscriber on the real construction", () =>
+    fansOutPublishedSpan("telemetry-hub-live-span").pipe(Effect.provide(TelemetryHub.layer))
   );
 
   it.effect("shuts the PubSub down when the layer's scope closes", () =>
     Effect.gen(function* () {
       // A dedicated scope so the test can close it and observe the finalizer
       const scope = yield* Scope.make();
+      // Close it on any exit, so a failing assertion cannot leak the PubSub
+      yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
+
       const context = yield* Layer.build(TelemetryHub.layer).pipe(Scope.provide(scope));
       const { spanPubSub } = Context.get(context, TelemetryHub);
 
