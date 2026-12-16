@@ -12,13 +12,12 @@ import type { OverdriveHacksActorsDeps } from "./actors";
 import { INITIAL_OVERDRIVE_HACKS } from "./constants";
 
 // The deps a composition root injects: the instance's peer sends and the puzzle
-// state its actors read (both optional, so production keeps the module-scope
-// defaults)
+// state its actors read
 export type OverdriveHacksDeps = OverdriveHacksActionsDeps & OverdriveHacksActorsDeps;
 
 // Built per instance: the actions write the injected peers and the actors read
 // the injected puzzle state (see the deps types)
-export const makeOverdriveHacksMachine = (deps: OverdriveHacksDeps = {}) =>
+export const makeOverdriveHacksMachine = (deps: OverdriveHacksDeps) =>
   setup.extend({ actors: makeOverdriveHacksActors(deps), actions: makeOverdriveHacksActions(deps) }).createMachine({
     id: "overdriveHacks",
     context: INITIAL_OVERDRIVE_HACKS(),
@@ -135,7 +134,3 @@ export const makeOverdriveHacksMachine = (deps: OverdriveHacksDeps = {}) =>
       },
     },
   });
-
-// Production builds one instance from the module-scope defaults; the composition
-// root calls `makeOverdriveHacksMachine` with one game instance's deps
-export const overdriveHacksMachine = makeOverdriveHacksMachine();

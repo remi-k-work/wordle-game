@@ -5,7 +5,7 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { KeyValueStore } from "effect/persistence";
 import { createActorAtoms } from "@xstate/effect/atom";
 import { createMachineState } from "@/lib/machine-atoms";
-import { runSessionMachine } from "@/features/game/machines/run-session";
+import { makeRunSessionMachine } from "@/features/game/machines/run-session";
 import { RunSession } from "@/features/game/machines/run-session/models";
 import { GameSettings } from "@/features/settings/machines/game-settings/models";
 
@@ -14,7 +14,11 @@ import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/consta
 import { INITIAL_GAME_SETTINGS } from "@/features/settings/machines/game-settings/constants";
 
 // types
-import type { RunSession as RunSessionType } from "@/features/game/machines/run-session/models";
+import type { EventFromLogic } from "xstate";
+import type { GameCommandsShape } from "@/features/game/machines/protocol";
+import type { SolutionsLanguage } from "@/features/game/domain/models";
+import type { RunSession as RunSessionType, RunResult } from "@/features/game/machines/run-session/models";
+import type { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
 
 const KEY = "@test/runSession";
 
@@ -28,7 +32,31 @@ const persistedRun: RunSessionType = {
 };
 
 // The machine's real action implementations write to peer machines and RPC
-// services; the race under test is in the atom wiring, so every action is a no-op.
+// services; the race under test is in the atom wiring, so every action (and
+// every injected peer) is a no-op.
+const noopCommands: GameCommandsShape = {
+  requestNextWord: Effect.void,
+  endPuzzle: Effect.void,
+  forfeitRun: Effect.void,
+  applySolutionsLanguage: () => Effect.void,
+  publishSecretWord: () => Effect.void,
+  publishGameData: () => Effect.void,
+};
+
+const runSessionMachine = makeRunSessionMachine({
+  runResult: Atom.writable<Option.Option<RunResult>, Option.Option<RunResult>>(
+    () => Option.none(),
+    () => {}
+  ),
+  settingsSolutionsLanguage: Atom.make<SolutionsLanguage>("En"),
+  highScoreSend: Atom.writable<unknown, EventFromLogic<ReturnType<typeof makeHighScoreMachine>>>(
+    () => undefined,
+    () => {}
+  ),
+  commands: () => noopCommands,
+  telemetryAttributes: Effect.succeed({ sessionId: "test-session", solutionsLanguage: "En" }),
+});
+
 const noopActions = {
   clearFinishedRun: () => Effect.void,
   trackStartedNewRun: () => Effect.void,
@@ -100,9 +128,7 @@ describe("persisted machine hydration", () => {
         defaultValue: INITIAL_RUN_SESSION,
       }).pipe(Atom.keepAlive);
 
-      const runSessionMachineBag = Atom.make((get) =>
-        createActorAtoms(runtime, machine, { input: get.once(runSessionAtom) })
-      ).pipe(Atom.keepAlive);
+      const runSessionMachineBag = Atom.make((get) => createActorAtoms(runtime, machine, { input: get.once(runSessionAtom) })).pipe(Atom.keepAlive);
 
       const { snapshot } = createMachineState(machine, runSessionMachineBag, {
         onSnapshot: (get, current) => {
@@ -129,60 +155,65 @@ describe("persisted machine hydration", () => {
   // The minimal harness above isolates the wiring; this one uses the actual
   // RuntimeAtom and the actual `run-session.ts` atoms. `localStorage` is a
   // synchronous store, so the client's first render should already see the
-  // persisted run.
-  it.live("restores the persisted run through the real app runtime", () => {
-    const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  // persisted run. Importing the production state now pulls the whole instance,
+  // so this test gets the same generous timeout as the state scenarios.
+  it.live(
+    "restores the persisted run through the real app runtime",
+    () => {
+      const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 
-    return Effect.gen(function* () {
-      const values = new Map<string, string>();
-      const storage = {
-        get length() {
-          return values.size;
-        },
-        clear: () => values.clear(),
-        getItem: (key: string) => values.get(key) ?? null,
-        key: (index: number) => Array.from(values.keys())[index] ?? null,
-        removeItem: (key: string) => void values.delete(key),
-        setItem: (key: string, value: string) => void values.set(key, String(value)),
-      } as Storage;
+      return Effect.gen(function* () {
+        const values = new Map<string, string>();
+        const storage = {
+          get length() {
+            return values.size;
+          },
+          clear: () => values.clear(),
+          getItem: (key: string) => values.get(key) ?? null,
+          key: (index: number) => Array.from(values.keys())[index] ?? null,
+          removeItem: (key: string) => void values.delete(key),
+          setItem: (key: string, value: string) => void values.set(key, String(value)),
+        } as Storage;
 
-      Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
+        Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
 
-      const jsonSchema = Schema.fromJsonString(Schema.toCodecJson(RunSession));
-      const encoded = yield* Schema.encodeEffect(jsonSchema)(persistedRun);
-      values.set("@wordle/runSession", encoded);
+        const jsonSchema = Schema.fromJsonString(Schema.toCodecJson(RunSession));
+        const encoded = yield* Schema.encodeEffect(jsonSchema)(persistedRun);
+        values.set("@wordle/runSession", encoded);
 
-      const persistedSettings = { ...INITIAL_GAME_SETTINGS, solutionsLanguage: "Pl" } as const;
-      const settingsSchema = Schema.fromJsonString(Schema.toCodecJson(GameSettings));
-      values.set("@wordle/gameSettings", yield* Schema.encodeEffect(settingsSchema)(persistedSettings));
+        const persistedSettings = { ...INITIAL_GAME_SETTINGS, solutionsLanguage: "Pl" } as const;
+        const settingsSchema = Schema.fromJsonString(Schema.toCodecJson(GameSettings));
+        values.set("@wordle/gameSettings", yield* Schema.encodeEffect(settingsSchema)(persistedSettings));
 
-      // Imports run after the storage is in place; the runtime and its KVS layer
-      // are still lazy, so no read has happened yet
-      const { sharedAtomRegistry } = yield* Effect.promise(() => import("@/ui/atom-registry-provider"));
-      const { runSessionMachineAtom } = yield* Effect.promise(() => import("@/features/game/state/run-session"));
-      const { gameSettingsSolutionsLanguageAtom } = yield* Effect.promise(() => import("@/features/settings/state/game-settings"));
+        // Imports run after the storage is in place; the runtime and its KVS layer
+        // are still lazy, so no read has happened yet
+        const { sharedAtomRegistry } = yield* Effect.promise(() => import("@/ui/atom-registry-provider"));
+        const { runSessionMachineAtom } = yield* Effect.promise(() => import("@/features/game/state/run-session"));
+        const { gameSettingsSolutionsLanguageAtom } = yield* Effect.promise(() => import("@/features/settings/state/game-settings"));
 
-      const first = sharedAtomRegistry.get(runSessionMachineAtom);
-      expect(first.context.runId).toEqual(persistedRun.runId);
+        const first = sharedAtomRegistry.get(runSessionMachineAtom);
+        expect(first.context.runId).toEqual(persistedRun.runId);
 
-      // Settings hydrate from the same synchronous store, so a load that reads
-      // the language on its first turn never sees the default
-      expect(sharedAtomRegistry.get(gameSettingsSolutionsLanguageAtom)).toBe("Pl");
+        // Settings hydrate from the same synchronous store, so a load that reads
+        // the language on its first turn never sees the default
+        expect(sharedAtomRegistry.get(gameSettingsSolutionsLanguageAtom)).toBe("Pl");
 
-      // Give any deferred runtime work a chance to run, then read again (which
-      // is also what mirrors the snapshot back into the KVS)
-      yield* Effect.sleep(50);
-      const second = sharedAtomRegistry.get(runSessionMachineAtom);
-      expect(second.context.runId).toEqual(persistedRun.runId);
-      expect(values.get("@wordle/runSession")).toBe(encoded);
-      expect(sharedAtomRegistry.get(gameSettingsSolutionsLanguageAtom)).toBe("Pl");
-    }).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          if (previousLocalStorage) Object.defineProperty(globalThis, "localStorage", previousLocalStorage);
-          else Reflect.deleteProperty(globalThis, "localStorage");
-        })
-      )
-    );
-  });
+        // Give any deferred runtime work a chance to run, then read again (which
+        // is also what mirrors the snapshot back into the KVS)
+        yield* Effect.sleep(50);
+        const second = sharedAtomRegistry.get(runSessionMachineAtom);
+        expect(second.context.runId).toEqual(persistedRun.runId);
+        expect(values.get("@wordle/runSession")).toBe(encoded);
+        expect(sharedAtomRegistry.get(gameSettingsSolutionsLanguageAtom)).toBe("Pl");
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (previousLocalStorage) Object.defineProperty(globalThis, "localStorage", previousLocalStorage);
+            else Reflect.deleteProperty(globalThis, "localStorage");
+          })
+        )
+      );
+    },
+    15_000
+  );
 });

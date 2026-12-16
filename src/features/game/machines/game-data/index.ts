@@ -11,12 +11,12 @@ import type { GameDataActorsDeps } from "./actors";
 import { INITIAL_GAME_DATA } from "./constants";
 
 // The deps a composition root injects: the instance's settings selector and its
-// commands (both optional, so production keeps the module-scope defaults)
+// commands
 export type GameDataDeps = GameDataActionsDeps & GameDataActorsDeps;
 
 // Built per instance: the loader reads the injected settings selector and the
 // fan-outs go through the injected commands (see the deps types)
-export const makeGameDataMachine = (deps: GameDataDeps = {}) =>
+export const makeGameDataMachine = (deps: GameDataDeps) =>
   setup.extend({ actors: makeGameDataActors(deps), actions: makeGameDataActions(deps) }).createMachine({
     id: "gameData",
     context: INITIAL_GAME_DATA(),
@@ -76,7 +76,3 @@ export const makeGameDataMachine = (deps: GameDataDeps = {}) =>
       },
     },
   });
-
-// Production builds one instance from the module-scope defaults; the composition
-// root calls `makeGameDataMachine` with one game instance's deps
-export const gameDataMachine = makeGameDataMachine();

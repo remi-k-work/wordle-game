@@ -5,6 +5,9 @@ import { createEffectActor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeGameSettingsMachine } from "@/features/settings/machines/game-settings";
 
+// types
+import type { GameCommandsShape } from "@/features/game/machines/protocol";
+
 // constants
 import { INITIAL_GAME_SETTINGS } from "@/features/settings/machines/game-settings/constants";
 
@@ -12,7 +15,16 @@ import { INITIAL_GAME_SETTINGS } from "@/features/settings/machines/game-setting
 // cover the machine's own transitions, so the fan-out is recorded instead.
 const toggles: string[] = [];
 
-const machine = makeGameSettingsMachine().provide({
+const noopCommands: GameCommandsShape = {
+  requestNextWord: Effect.void,
+  endPuzzle: Effect.void,
+  forfeitRun: Effect.void,
+  applySolutionsLanguage: () => Effect.void,
+  publishSecretWord: () => Effect.void,
+  publishGameData: () => Effect.void,
+};
+
+const machine = makeGameSettingsMachine({ commands: () => noopCommands }).provide({
   actions: {
     onSolutionsLanguageToggled: ({ solutionsLanguage }) => Effect.sync(() => void toggles.push(solutionsLanguage)),
   },

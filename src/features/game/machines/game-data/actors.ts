@@ -3,7 +3,6 @@ import { Array, Effect, Random } from "effect";
 import { Atom } from "effect/reactivity";
 import { createEffectLogic } from "@xstate/effect";
 import { RpcGameClient } from "@/features/game/rpc/client";
-import { gameSettingsSolutionsLanguageAtom } from "@/features/settings/state/game-settings";
 import { EmptySolutionsError } from "./errors";
 
 // types
@@ -11,12 +10,11 @@ import type { EffectSourceArgs } from "@xstate/effect";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { GameData } from "./models";
 
-// The loader is language-dependent; the settings selector is injected so a
-// composition root can read one game instance's settings. Production keeps the
-// module-scope default, read per load: the settings state module imports back
-// into this one, so a load-time read would see it mid-evaluation
+// The loader is language-dependent; the settings selector is injected so the
+// machine module has no state imports and the composition root supplies one game
+// instance's settings
 export interface GameDataActorsDeps {
-  readonly settingsSolutionsLanguage?: Atom.Atom<SolutionsLanguage>;
+  readonly settingsSolutionsLanguage: Atom.Atom<SolutionsLanguage>;
 }
 
 interface OnLoadingInput {
@@ -31,7 +29,7 @@ interface SelectSecretWordInput {
 export const makeGameDataActors = (deps: GameDataActorsDeps) => ({
   onLoadingActor: createEffectLogic(
     Effect.fnUntraced(function* ({ input: { requestedLanguage } }: EffectSourceArgs<OnLoadingInput>) {
-      const solutionsLanguage = requestedLanguage ?? (yield* Atom.get(deps.settingsSolutionsLanguage ?? gameSettingsSolutionsLanguageAtom));
+      const solutionsLanguage = requestedLanguage ?? (yield* Atom.get(deps.settingsSolutionsLanguage));
 
       const { fetchSolutions, fetchDictionary, fetchKeypad } = yield* RpcGameClient;
       const { solutions, dictionary, keypad } = yield* Effect.all(

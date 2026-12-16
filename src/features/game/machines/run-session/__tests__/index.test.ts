@@ -1,16 +1,45 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
 import { DateTime, Effect, Option } from "effect";
+import { Atom } from "effect/reactivity";
 import { createEffectActor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeRunSessionMachine } from "@/features/game/machines/run-session";
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
 import { INITIAL_WORD_CHALLENGE } from "@/features/game/machines/word-challenge/constants";
 
+// types
+import type { EventFromLogic } from "xstate";
+import type { GameCommandsShape } from "@/features/game/machines/protocol";
+import type { SolutionsLanguage } from "@/features/game/domain/models";
+import type { RunResult } from "@/features/game/machines/run-session/models";
+import type { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
+
 // The run session's actions fan out to the other feature machines through shared
 // atoms. These tests cover the run session's own transitions, so those side
 // effects are stubbed rather than standing up the whole atom + RPC runtime.
-const machine = makeRunSessionMachine().provide({
+const noopCommands: GameCommandsShape = {
+  requestNextWord: Effect.void,
+  endPuzzle: Effect.void,
+  forfeitRun: Effect.void,
+  applySolutionsLanguage: () => Effect.void,
+  publishSecretWord: () => Effect.void,
+  publishGameData: () => Effect.void,
+};
+
+const machine = makeRunSessionMachine({
+  runResult: Atom.writable<Option.Option<RunResult>, Option.Option<RunResult>>(
+    () => Option.none(),
+    () => {}
+  ),
+  settingsSolutionsLanguage: Atom.make<SolutionsLanguage>("En"),
+  highScoreSend: Atom.writable<unknown, EventFromLogic<ReturnType<typeof makeHighScoreMachine>>>(
+    () => undefined,
+    () => {}
+  ),
+  commands: () => noopCommands,
+  telemetryAttributes: Effect.succeed({ sessionId: "test-session", solutionsLanguage: "En" }),
+}).provide({
   actions: {
     clearFinishedRun: () => Effect.void,
     trackStartedNewRun: () => Effect.void,

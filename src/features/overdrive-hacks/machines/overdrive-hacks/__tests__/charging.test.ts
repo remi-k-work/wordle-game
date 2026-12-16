@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
+import { overdriveHacksMachineDeps } from "./deps";
 
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
@@ -26,12 +27,12 @@ const recordingActions = {
   logHackFailure: () => Effect.void,
 };
 
-const empSucceedsMachine = makeOverdriveHacksMachine().provide({
+const empSucceedsMachine = makeOverdriveHacksMachine(overdriveHacksMachineDeps).provide({
   actions: recordingActions,
   actors: { applyEmpHackActor: empSucceeds, applySonarHackActor: hang, applyOverrideHackActor: hang, fetchOverrideAudioActor: hang },
 });
 
-const empYieldsNoneMachine = makeOverdriveHacksMachine().provide({
+const empYieldsNoneMachine = makeOverdriveHacksMachine(overdriveHacksMachineDeps).provide({
   actions: recordingActions,
   actors: { applyEmpHackActor: empYieldsNone, applySonarHackActor: hang, applyOverrideHackActor: hang, fetchOverrideAudioActor: hang },
 });

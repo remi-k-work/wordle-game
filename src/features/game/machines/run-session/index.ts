@@ -20,8 +20,9 @@ import { INITIAL_RUN_SESSION } from "./constants";
 // for the "Next Word" rule: `nextWordRequested` is only handled between words,
 // so a request can never interrupt a word in progress.
 // Built per instance: the actions use the injected result atom, settings
-// selector, high score send, and commands (see `RunSessionDeps`)
-export const makeRunSessionMachine = (deps: RunSessionDeps = {}) =>
+// selector, high score send, commands, and telemetry attributes (see
+// `RunSessionDeps`)
+export const makeRunSessionMachine = (deps: RunSessionDeps) =>
   setup.extend({ actions: makeRunSessionActions(deps) }).createMachine({
     id: "runSession",
 
@@ -138,7 +139,3 @@ export const makeRunSessionMachine = (deps: RunSessionDeps = {}) =>
       },
     },
   });
-
-// Production builds one instance from the module-scope defaults; the composition
-// root calls `makeRunSessionMachine` with one game instance's deps
-export const runSessionMachine = makeRunSessionMachine();

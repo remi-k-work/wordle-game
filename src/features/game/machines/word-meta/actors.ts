@@ -3,7 +3,6 @@ import { Effect, Option, Result } from "effect";
 import { Atom } from "effect/reactivity";
 import { createEffectLogic } from "@xstate/effect";
 import { RpcGameClient } from "@/features/game/rpc/client";
-import { gameSettingsSolutionsLanguageAtom } from "@/features/settings/state/game-settings";
 
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
@@ -11,11 +10,10 @@ import type { SolutionsLanguage, TheSecretWord } from "@/features/game/domain/mo
 import type { WordMeta } from "./models";
 
 // The metadata fetches are language-dependent; the settings selector is injected
-// so a composition root can read one game instance's settings. Production keeps
-// the module-scope default, read per fetch: the settings state module imports
-// back into this one, so a load-time read would see it mid-evaluation
+// so the machine module has no state imports and the composition root supplies
+// one game instance's settings
 export interface WordMetaDeps {
-  readonly settingsSolutionsLanguage?: Atom.Atom<SolutionsLanguage>;
+  readonly settingsSolutionsLanguage: Atom.Atom<SolutionsLanguage>;
 }
 
 interface OnLoadingInput {
@@ -30,7 +28,7 @@ interface FetchAudioInput {
 export const makeWordMetaActors = (deps: WordMetaDeps) => ({
   onLoadingActor: createEffectLogic(
     Effect.fnUntraced(function* ({ input: { theSecretWord } }: EffectSourceArgs<OnLoadingInput>) {
-      const solutionsLanguage = yield* Atom.get(deps.settingsSolutionsLanguage ?? gameSettingsSolutionsLanguageAtom);
+      const solutionsLanguage = yield* Atom.get(deps.settingsSolutionsLanguage);
 
       // Load both pieces of metadata independently; we use "result" mode so a failure in one request does not interrupt the other request
       const { fetchRiddle, fetchDefinition } = yield* RpcGameClient;
@@ -49,7 +47,7 @@ export const makeWordMetaActors = (deps: WordMetaDeps) => ({
 
   fetchAudioActor: createEffectLogic(
     Effect.fnUntraced(function* ({ input: { theRiddle, wordDefinition } }: EffectSourceArgs<FetchAudioInput>) {
-      const solutionsLanguage = yield* Atom.get(deps.settingsSolutionsLanguage ?? gameSettingsSolutionsLanguageAtom);
+      const solutionsLanguage = yield* Atom.get(deps.settingsSolutionsLanguage);
 
       // Both TTS fetches are independent (inputs already in context), so run them concurrently; we use "result" mode so a failure
       // in one request does not interrupt the other request. Each branch short-circuits to Option.none() when its text is missing

@@ -14,7 +14,7 @@ import { VOICE_PITCH_RANGE, VOICE_RATE_RANGE, VOICE_VOLUME_RANGE } from "@/featu
 
 // Built per instance: the language toggle fans out through the injected
 // commands (see `GameSettingsDeps`)
-export const makeGameSettingsMachine = (deps: GameSettingsDeps = {}) =>
+export const makeGameSettingsMachine = (deps: GameSettingsDeps) =>
   setup.extend({ actions: makeGameSettingsActions(deps) }).createMachine({
     id: "gameSettings",
     context: ({ input }) => ({ ...input }) satisfies GameSettings,
@@ -37,7 +37,3 @@ export const makeGameSettingsMachine = (deps: GameSettingsDeps = {}) =>
       },
     },
   });
-
-// Production builds one instance from the module-scope defaults; the composition
-// root calls `makeGameSettingsMachine` with one game instance's commands
-export const gameSettingsMachine = makeGameSettingsMachine();

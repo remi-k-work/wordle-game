@@ -12,9 +12,9 @@ export type { WordChallengeDeps } from "./actions";
 // constants
 import { INITIAL_WORD_CHALLENGE } from "./constants";
 
-// Built per instance: the actions report to the injected run session (see
-// `WordChallengeDeps`)
-export const makeWordChallengeMachine = (deps: WordChallengeDeps = {}) =>
+// Built per instance: the actions report to the injected run session and read
+// the injected telemetry attributes (see `WordChallengeDeps`)
+export const makeWordChallengeMachine = (deps: WordChallengeDeps) =>
   setup.extend({ actions: makeWordChallengeActions(deps) }).createMachine({
     id: "wordChallenge",
     context: INITIAL_WORD_CHALLENGE(),
@@ -130,7 +130,3 @@ export const makeWordChallengeMachine = (deps: WordChallengeDeps = {}) =>
       runForfeited: {},
     },
   });
-
-// Production builds one instance from the module-scope defaults; the composition
-// root calls `makeWordChallengeMachine` with one game instance's run session
-export const wordChallengeMachine = makeWordChallengeMachine();

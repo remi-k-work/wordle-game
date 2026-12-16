@@ -1,14 +1,28 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
+import { Atom } from "effect/reactivity";
 import { createEffectActor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeWordChallengeMachine } from "@/features/game/machines/word-challenge";
+import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
+
+// types
+import type { EventFromLogic } from "xstate";
+import type { RunSession } from "@/features/game/machines/run-session/models";
+import type { makeRunSessionMachine } from "@/features/game/machines/run-session";
 
 // The word challenge's actions write telemetry and notify the run session
 // through shared atoms. These tests cover the machine's own transitions, so
 // those side effects are stubbed instead of standing up the atom runtime.
-const machine = makeWordChallengeMachine().provide({
+const machine = makeWordChallengeMachine({
+  runSessionSnapshot: Atom.make<{ readonly context: RunSession }>({ context: INITIAL_RUN_SESSION() }),
+  runSessionSend: Atom.writable<unknown, EventFromLogic<ReturnType<typeof makeRunSessionMachine>>>(
+    () => undefined,
+    () => {}
+  ),
+  telemetryAttributes: Effect.succeed({ sessionId: "test-session", solutionsLanguage: "En" }),
+}).provide({
   actions: {
     trackInvalidGuessSubmitted: () => Effect.void,
     trackValidGuessSubmitted: () => Effect.void,

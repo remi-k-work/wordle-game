@@ -1,6 +1,7 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
+import { Atom } from "effect/reactivity";
 import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeGameDataMachine } from "@/features/game/machines/game-data";
@@ -9,7 +10,26 @@ import { EmptySolutionsError } from "@/features/game/machines/game-data/errors";
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
+import type { GameDataDeps } from "@/features/game/machines/game-data";
 import type { GameDataOperation } from "@/features/game/machines/game-data/models";
+import type { GameCommandsShape } from "@/features/game/machines/protocol";
+
+// The loading and selecting actors are replaced below, and the fan-out actions
+// only record, so the injected settings selector and commands are never read;
+// they satisfy the machine factory's required dependency shape.
+const noopCommands: GameCommandsShape = {
+  requestNextWord: Effect.void,
+  endPuzzle: Effect.void,
+  forfeitRun: Effect.void,
+  applySolutionsLanguage: () => Effect.void,
+  publishSecretWord: () => Effect.void,
+  publishGameData: () => Effect.void,
+};
+
+const deps: GameDataDeps = {
+  settingsSolutionsLanguage: Atom.make<SolutionsLanguage>("En"),
+  commands: () => noopCommands,
+};
 
 // The loading/selecting actors do real RPC work and their completion actions
 // fan out to peer machines; these tests cover the machine's own transitions, so
@@ -60,14 +80,14 @@ const recordingActions = {
   onGameDataFailed: ({ operation }: { operation: GameDataOperation }) => Effect.sync(() => void failures.push(operation)),
 };
 
-const machine = makeGameDataMachine().provide({
+const machine = makeGameDataMachine(deps).provide({
   actors: { onLoadingActor: loadOk, selectSecretWordActor: pickWord },
   actions: recordingActions,
 });
 
 // A zero delay turns the deadline into "the next tick", so a hung actor reaches
 // `failure` without the test waiting on the real 30s timeout
-const timedOutMachine = makeGameDataMachine().provide({
+const timedOutMachine = makeGameDataMachine(deps).provide({
   delays: { gameDataTimeout: 0 },
   actors: { onLoadingActor: hang, selectSecretWordActor: pickWord },
   actions: recordingActions,
@@ -114,7 +134,7 @@ describe("gameDataMachine", () => {
     Effect.gen(function* () {
       failures.length = 0;
       const actor = yield* createEffectActor(
-        makeGameDataMachine().provide({
+        makeGameDataMachine(deps).provide({
           actors: { onLoadingActor: loadFailsOnce(), selectSecretWordActor: pickWord },
           actions: recordingActions,
         })
@@ -136,7 +156,7 @@ describe("gameDataMachine", () => {
       failures.length = 0;
       chosenWords.length = 0;
       const actor = yield* createEffectActor(
-        makeGameDataMachine().provide({
+        makeGameDataMachine(deps).provide({
           actors: { onLoadingActor: loadOk, selectSecretWordActor: pickFailsOnce() },
           actions: recordingActions,
         })

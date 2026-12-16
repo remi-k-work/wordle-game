@@ -1,20 +1,15 @@
-// services, features, and other libraries
-import { Effect } from "effect";
-import { resolveGameCommands } from "@/features/game/state/commands";
-
 // types
 import type { ActionImplementations } from "@/lib/machine-setup";
-import type { GameCommandsShape } from "@/features/game/state/commands";
+import type { GameCommandsProvider } from "@/features/game/machines/protocol";
 import type { Actions } from "./models";
 
-// The language-change fan-out is a cross-machine command. Production keeps the
-// default protocol (see `resolveGameCommands`); a composition root injects one
-// game instance's commands so the toggle only touches that instance's machines
+// The language-change fan-out is a cross-machine command, injected as a provider
+// so the machine module has no state imports and the composition root supplies
+// one game instance's commands
 export interface GameSettingsDeps {
-  readonly commands?: GameCommandsShape;
+  readonly commands: GameCommandsProvider;
 }
 
 export const makeGameSettingsActions = (deps: GameSettingsDeps): ActionImplementations<typeof Actions> => ({
-  onSolutionsLanguageToggled: ({ solutionsLanguage }) =>
-    Effect.flatMap(resolveGameCommands(deps.commands), (commands) => commands.applySolutionsLanguage({ solutionsLanguage })),
+  onSolutionsLanguageToggled: ({ solutionsLanguage }) => deps.commands().applySolutionsLanguage({ solutionsLanguage }),
 });

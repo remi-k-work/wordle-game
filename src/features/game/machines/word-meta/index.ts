@@ -12,7 +12,7 @@ import { INITIAL_WORD_META } from "./constants";
 
 // Built per instance: the metadata actors read the injected settings selector
 // (see `WordMetaDeps`)
-export const makeWordMetaMachine = (deps: WordMetaDeps = {}) =>
+export const makeWordMetaMachine = (deps: WordMetaDeps) =>
   setup.extend({ actors: makeWordMetaActors(deps) }).createMachine({
     id: "wordMeta",
     context: INITIAL_WORD_META(),
@@ -57,7 +57,3 @@ export const makeWordMetaMachine = (deps: WordMetaDeps = {}) =>
       ready: {},
     },
   });
-
-// Production builds one instance from the module-scope defaults; the composition
-// root calls `makeWordMetaMachine` with one game instance's settings selector
-export const wordMetaMachine = makeWordMetaMachine();
