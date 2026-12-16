@@ -1,17 +1,15 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
-import { DateTime, Effect, Equal, Layer, Option, Schema } from "effect";
+import { DateTime, Effect, Equal, Layer, Option } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { KeyValueStore } from "effect/persistence";
 import { createActorAtoms } from "@xstate/effect/atom";
 import { createMachineState } from "@/lib/machine-atoms";
 import { makeRunSessionMachine } from "@/features/game/machines/run-session";
 import { RunSession } from "@/features/game/machines/run-session/models";
-import { GameSettings } from "@/features/settings/machines/game-settings/models";
 
 // constants
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
-import { INITIAL_GAME_SETTINGS } from "@/features/settings/machines/game-settings/constants";
 
 // types
 import type { EventFromLogic } from "xstate";
@@ -138,7 +136,8 @@ describe("persisted machine hydration", () => {
 
       // A synchronous KeyValueStore hydrates during the first read: there is no
       // window where the actor can see the default. (A store that resolves in a
-      // later Effect turn would expose one; see the real-runtime test below.)
+      // later Effect turn would expose one; the composition-root wiring is
+      // covered by `state/__tests__/hydration.test.ts`.)
       expect(registry.get(snapshot).context.runId).toEqual(persistedRun.runId);
 
       // Let any still-scheduled runtime work settle; the actor must stay persisted
@@ -150,70 +149,5 @@ describe("persisted machine hydration", () => {
       flush();
       expect(yield* KeyValueStore.toSchemaStore(store, RunSession).get(KEY)).toEqual(Option.some(persistedRun));
     })
-  );
-
-  // The minimal harness above isolates the wiring; this one uses the actual
-  // RuntimeAtom and the actual `run-session.ts` atoms. `localStorage` is a
-  // synchronous store, so the client's first render should already see the
-  // persisted run. Importing the production state now pulls the whole instance,
-  // so this test gets the same generous timeout as the state scenarios.
-  it.live(
-    "restores the persisted run through the real app runtime",
-    () => {
-      const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-
-      return Effect.gen(function* () {
-        const values = new Map<string, string>();
-        const storage = {
-          get length() {
-            return values.size;
-          },
-          clear: () => values.clear(),
-          getItem: (key: string) => values.get(key) ?? null,
-          key: (index: number) => Array.from(values.keys())[index] ?? null,
-          removeItem: (key: string) => void values.delete(key),
-          setItem: (key: string, value: string) => void values.set(key, String(value)),
-        } as Storage;
-
-        Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
-
-        const jsonSchema = Schema.fromJsonString(Schema.toCodecJson(RunSession));
-        const encoded = yield* Schema.encodeEffect(jsonSchema)(persistedRun);
-        values.set("@wordle/runSession", encoded);
-
-        const persistedSettings = { ...INITIAL_GAME_SETTINGS, solutionsLanguage: "Pl" } as const;
-        const settingsSchema = Schema.fromJsonString(Schema.toCodecJson(GameSettings));
-        values.set("@wordle/gameSettings", yield* Schema.encodeEffect(settingsSchema)(persistedSettings));
-
-        // Imports run after the storage is in place; the runtime and its KVS layer
-        // are still lazy, so no read has happened yet
-        const { sharedAtomRegistry } = yield* Effect.promise(() => import("@/ui/atom-registry-provider"));
-        const { runSessionMachineAtom } = yield* Effect.promise(() => import("@/features/game/state/run-session"));
-        const { gameSettingsSolutionsLanguageAtom } = yield* Effect.promise(() => import("@/features/settings/state/game-settings"));
-
-        const first = sharedAtomRegistry.get(runSessionMachineAtom);
-        expect(first.context.runId).toEqual(persistedRun.runId);
-
-        // Settings hydrate from the same synchronous store, so a load that reads
-        // the language on its first turn never sees the default
-        expect(sharedAtomRegistry.get(gameSettingsSolutionsLanguageAtom)).toBe("Pl");
-
-        // Give any deferred runtime work a chance to run, then read again (which
-        // is also what mirrors the snapshot back into the KVS)
-        yield* Effect.sleep(50);
-        const second = sharedAtomRegistry.get(runSessionMachineAtom);
-        expect(second.context.runId).toEqual(persistedRun.runId);
-        expect(values.get("@wordle/runSession")).toBe(encoded);
-        expect(sharedAtomRegistry.get(gameSettingsSolutionsLanguageAtom)).toBe("Pl");
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => {
-            if (previousLocalStorage) Object.defineProperty(globalThis, "localStorage", previousLocalStorage);
-            else Reflect.deleteProperty(globalThis, "localStorage");
-          })
-        )
-      );
-    },
-    15_000
   );
 });

@@ -22,10 +22,11 @@ class AtomWaitTimeout extends Schema.TaggedError<AtomWaitTimeout, { readonly bra
 }) {}
 
 // A process-local KVS behind the same runtime the machines use; the store stays
-// synchronous (like `localStorage`), so hydration lands during the first read
-const makeMemoryKeyValueStore = () => {
-  const values = new Map<string, string>();
-  return KeyValueStore.makeStringOnly({
+// synchronous (like `localStorage`), so hydration lands during the first read.
+// The backing map is passed in so a scenario can seed persisted values and then
+// assert exactly what the app would have written back
+const makeMemoryKeyValueStore = (values: Map<string, string> = new Map()) =>
+  KeyValueStore.makeStringOnly({
     get: (key) => Effect.sync(() => values.get(key)),
     set: (key, value) => Effect.sync(() => void values.set(key, value)),
     remove: (key) => Effect.sync(() => void values.delete(key)),
@@ -33,7 +34,6 @@ const makeMemoryKeyValueStore = () => {
     size: Effect.sync(() => values.size),
     keys: Effect.sync(() => Array.from(values.keys())),
   });
-};
 
 // The registry delivers state changes to subscribers through its scheduler, so
 // the value can already be new while the subscriber has not run yet. Wait on the
@@ -79,16 +79,22 @@ export const waitForAtom = <A>(
 interface TestGameRuntimeOptions {
   readonly gameRpc?: Parameters<typeof RpcGameClient.layerFake>[0];
   readonly highScoreRpc?: Parameters<typeof RpcHighScoreClient.layerFake>[0];
+  // Values already in the KVS before the first atom read, so a scenario can start
+  // from a returning user's persisted run/settings; a synchronous store hydrates
+  // during that first read, exactly like `localStorage` in the browser
+  readonly persisted?: ReadonlyMap<string, string>;
 }
 
 // Builds one isolated game instance per test file on the real composition root:
 // the main layer is rebuilt with fake RPC clients for every feature, the silent
 // telemetry tracker, a fresh registry, and an in-memory KVS. The `ManagedRuntime`
 // shares the atom runtime's memo map, so command effects run against exactly the
-// services and registry the machine actors use
+// services and registry the machine actors use. The raw KVS map is returned so a
+// scenario can seed or inspect persisted values
 export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
   const registry = AtomRegistry.make();
-  const store = makeMemoryKeyValueStore();
+  const values = new Map<string, string>(options.persisted);
+  const store = makeMemoryKeyValueStore(values);
 
   const layer = makeMainLayer({
     gameRpc: RpcGameClient.layerFake({
@@ -126,5 +132,5 @@ export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
     registry.dispose();
   };
 
-  return { registry, state, runCommand, dispose };
+  return { registry, state, values, runCommand, dispose };
 };
