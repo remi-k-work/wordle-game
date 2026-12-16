@@ -6,14 +6,13 @@ import { makeTestRuntime, waitForAtom } from "./harness";
 import { OVERDRIVE_HACK_COST } from "@/features/overdrive-hacks/domain/constants";
 
 // types
-import type { Duration } from "effect";
 import type { AtomRegistry } from "effect/reactivity";
 
 // The harness shrinks the word-challenge reveal/reject windows to 25ms, so the
 // seven reveals in the first scenario no longer dominate the runtime; the
-// timeouts below are only guards that turn a stuck state into a readable failure
+// scenario's own timeout is only a guard that turns a stuck state into a readable
+// failure (each individual wait uses the harness default)
 const TEST_TIMEOUT = 20_000;
-const REVEAL_TIMEOUT = "5 seconds";
 
 // Uppercase, like the real game-content assets. The six wrong guesses use only
 // letters from the secret word, so no guess ever rules out a key that a later
@@ -40,8 +39,7 @@ const game = makeTestRuntime({
 
 const run = <A, E>(command: Effect.Effect<A, E, AtomRegistry.AtomRegistry>): Effect.Effect<A> => Effect.promise(() => game.runCommand(command));
 
-const wait = <A>(atom: Atom.Atom<A>, predicate: (value: A) => boolean, label: string, timeout?: Duration.Input) =>
-  waitForAtom(game.registry, atom, predicate, { label, timeout });
+const wait = <A>(atom: Atom.Atom<A>, predicate: (value: A) => boolean, label: string) => waitForAtom(game.registry, atom, predicate, { label });
 
 // The word challenge routes every keystroke, including Enter, as `keyPressed`
 const typeWord = (word: string) =>
@@ -76,7 +74,7 @@ describe("run lifecycle and hack charging", () => {
 
         // Win the first word on turn one
         yield* typeWord(theSecretWord);
-        const won = yield* wait(game.state.wordChallengeMachineAtom, (snapshot) => snapshot.matches("wordWon"), "word won", REVEAL_TIMEOUT);
+        const won = yield* wait(game.state.wordChallengeMachineAtom, (snapshot) => snapshot.matches("wordWon"), "word won");
         assert.isTrue(Option.exists(won.context.wordScore, (score) => score.wordScore > 0));
 
         const betweenWords = yield* wait(
@@ -107,13 +105,12 @@ describe("run lifecycle and hack charging", () => {
             yield* wait(
               game.state.wordChallengeMachineAtom,
               (snapshot) => snapshot.matches("typing") && snapshot.context.currentTurn === index + 2,
-              `word challenge typing on turn ${index + 2}`,
-              REVEAL_TIMEOUT
+              `word challenge typing on turn ${index + 2}`
             );
           }
         }
 
-        yield* wait(game.state.wordChallengeMachineAtom, (snapshot) => snapshot.matches("wordLost"), "word lost", REVEAL_TIMEOUT);
+        yield* wait(game.state.wordChallengeMachineAtom, (snapshot) => snapshot.matches("wordLost"), "word lost");
 
         // The loss finishes the run: session reset, result saved, high score notified
         const finished = yield* wait(game.state.runSessionMachineAtom, (snapshot) => snapshot.matches("inactive"), "run session inactive after the loss");

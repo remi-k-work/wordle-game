@@ -45,7 +45,12 @@ export const waitForAtom = <A>(
   predicate: (value: A) => boolean,
   options?: { readonly label?: string; readonly timeout?: Duration.Input }
 ): Effect.Effect<A, AtomWaitTimeout> => {
-  const timeout = options?.timeout ?? "2 seconds";
+  // Generous by default: a scenario's first read boots several machines and may
+  // wait on fake RPC round-trips, and the parallel workers slow all of that down.
+  // The guard only exists to turn a stuck state into a readable failure, so a
+  // slow failure is cheaper than a flaky one; a scenario that genuinely needs a
+  // tighter (or looser) bound can still pass its own timeout
+  const timeout = options?.timeout ?? "5 seconds";
   const label = options?.label ?? "atom";
 
   return Effect.gen(function* () {
