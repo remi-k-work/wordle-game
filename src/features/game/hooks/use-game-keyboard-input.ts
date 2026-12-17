@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 // services, features, and other libraries
 import { useAtomSet } from "@effect/atom-react";
-import { keyboardMachineSendAtom } from "@/features/game/state/keyboard";
+import { keyboardMachineSendAtom } from "@/state/production";
 
 // The game board owns physical keyboard input for as long as it is on screen
 export function useGameKeyboardInput() {

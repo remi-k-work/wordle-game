@@ -1,6 +1,6 @@
 // services, features, and other libraries
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { gameSettingsMachineSendAtom, gameSettingsVoiceVolumeAtom } from "@/features/settings/state/game-settings";
+import { gameSettingsMachineSendAtom, gameSettingsVoiceVolumeAtom } from "@/state/production";
 
 // components
 import { T } from "gt-react";

@@ -1,6 +1,6 @@
 // services, features, and other libraries
 import { useAtomValue } from "@effect/atom-react";
-import { modalIsOpenAtom } from "@/state/modal";
+import { modalIsOpenAtom } from "@/state/production";
 import { useMessages } from "gt-react";
 
 // components

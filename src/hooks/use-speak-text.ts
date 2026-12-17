@@ -8,7 +8,7 @@ import {
   gameSettingsVoiceRateAtom,
   gameSettingsVoiceAtom,
   gameSettingsVoiceVolumeAtom,
-} from "@/features/settings/state/game-settings";
+} from "@/state/production";
 import { matchLanguage } from "@/features/game/domain/helpers";
 
 // A plain closure, not a `useCallback`: nothing in the body reads React state or
@@ -20,7 +20,7 @@ export function useSpeakText() {
     if (typeof window === "undefined" || !window.speechSynthesis) {
       // Fire-and-forget through the shared client runtime so browser warnings
       // share the app's logging sink (same policy as the machine Effect actions).
-      // runFork (not `void runPromise`) — it returns a Fiber instead of a
+      // runFork (not `void runPromise`) â€” it returns a Fiber instead of a
       // dangling Promise, so a failure can never surface as an unhandled rejection
       RuntimeClient.runFork(Effect.logWarning("Speech Synthesis is not supported in this environment."));
       return;
@@ -35,7 +35,7 @@ export function useSpeakText() {
     synth.cancel();
 
     // Voice settings are only needed at speak time, so they are read imperatively
-    // from the shared registry here instead of being subscribed to in render —
+    // from the shared registry here instead of being subscribed to in render â€”
     // settings changes no longer re-render every mounted speak button
     // (rerender-defer-reads)
     const registry = sharedAtomRegistry;

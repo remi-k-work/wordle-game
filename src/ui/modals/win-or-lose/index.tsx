@@ -1,7 +1,7 @@
 // services, features, and other libraries
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { wordChallengeHasWonAtom } from "@/features/game/state/word-challenge";
-import { modalIsOpenAtom, modalMachineSendAtom } from "@/state/modal";
+import { wordChallengeHasWonAtom } from "@/state/production";
+import { modalIsOpenAtom, modalMachineSendAtom } from "@/state/production";
 import { T, useGT } from "gt-react";
 
 // components

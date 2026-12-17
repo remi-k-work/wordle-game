@@ -1,6 +1,6 @@
 // services, features, and other libraries
 import { useAtomValue } from "@effect/atom-react";
-import { highScoreIsFormVisibleAtom } from "@/features/high-score/state/high-score";
+import { highScoreIsFormVisibleAtom } from "@/state/production";
 import { motion, AnimatePresence } from "motion/react";
 import { T } from "gt-react";
 

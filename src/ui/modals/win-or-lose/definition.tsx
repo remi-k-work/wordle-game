@@ -1,7 +1,7 @@
 // services, features, and other libraries
 import { Option } from "effect";
 import { useAtomValue } from "@effect/atom-react";
-import { wordMetaWordDefinitionAtom, wordMetaWordDefinitionAudioAtom } from "@/features/game/state/word-meta";
+import { wordMetaWordDefinitionAtom, wordMetaWordDefinitionAudioAtom } from "@/state/production";
 import { T } from "gt-react";
 
 // components
@@ -17,11 +17,11 @@ export function Definition() {
   return (
     <>
       <p>
-        📖{" "}
+        đź“–{" "}
         {Option.getOrElse(wordDefinition, () => (
           <T>The secret word definition is unavailable.</T>
         ))}{" "}
-        📖
+        đź“–
       </p>
 
       <section className={DIALOG_FOOTER_CLASSES}>

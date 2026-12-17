@@ -1,7 +1,7 @@
 // services, features, and other libraries
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { requestOverdriveHackAtom } from "@/features/overdrive-hacks/state/overdrive-hacks";
-import { overdriveHacksCanApplyHackAtom } from "@/features/overdrive-hacks/state/can-apply";
+import { requestOverdriveHackAtom } from "@/state/production";
+import { overdriveHacksCanApplyHackAtom } from "@/state/production";
 import { T, useGT } from "gt-react";
 
 // components

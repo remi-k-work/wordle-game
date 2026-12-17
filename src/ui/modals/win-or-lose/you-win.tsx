@@ -1,7 +1,7 @@
 // services, features, and other libraries
 import { Option } from "effect";
 import { useAtomValue } from "@effect/atom-react";
-import { wordChallengeCurrentTurnAtom, wordChallengeTheSecretWordAtom, wordChallengeWordScoreAtom } from "@/features/game/state/word-challenge";
+import { wordChallengeCurrentTurnAtom, wordChallengeTheSecretWordAtom, wordChallengeWordScoreAtom } from "@/state/production";
 import { T, Var } from "gt-react";
 
 // components
@@ -30,7 +30,7 @@ export function YouWin() {
             <b>
               <Var>{guessedTurn}</Var>
             </b>{" "}
-            guesses 😄
+            guesses đź„
           </p>
         </T>
       }

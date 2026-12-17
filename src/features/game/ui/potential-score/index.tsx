@@ -4,7 +4,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { motion } from "motion/react";
 import { T } from "gt-react";
 import { useLocale } from "gt-tanstack-start";
-import { wordChallengePotentialScoreAtom } from "@/features/game/state/word-challenge";
+import { wordChallengePotentialScoreAtom } from "@/state/production";
 import { potentialScoreAsPercentage } from "@/features/game/domain/helpers";
 import { useAnimatedCounter } from "@/hooks/use-animated-counter";
 
@@ -18,7 +18,7 @@ import type { ReactNode, Ref } from "react";
 import { MOTION_TOKENS, SPRINGS } from "@/lib/motion-tokens";
 
 // The card chrome, hoisted so the live card and its skeleton cannot drift into
-// different shapes while the word data is in flight — and so neither variant
+// different shapes while the word data is in flight â€” and so neither variant
 // re-runs them through twMerge on every render
 const CARD_CLASSES = cn("grid flex-1 place-items-center rounded-md border border-accent bg-surface-2 px-2 py-1");
 const HEADING_CLASSES = cn("font-sans text-sm font-semibold tracking-widest text-accent uppercase");

@@ -1,7 +1,7 @@
 // services, features, and other libraries
 import { Option } from "effect";
 import { useAtomValue } from "@effect/atom-react";
-import { wordChallengeTheSecretWordAtom } from "@/features/game/state/word-challenge";
+import { wordChallengeTheSecretWordAtom } from "@/state/production";
 import { T } from "gt-react";
 
 // components
@@ -11,7 +11,7 @@ import { NewHighScore } from "@/features/high-score/ui/new-high-score";
 
 // The loss branch of the win-or-lose modal, named for the outcome it reports
 // (the modal's own title is "Run Over") rather than for the dismiss action the
-// old name suggested — its sibling is `YouWin`, so the pair reads as the two
+// old name suggested â€” its sibling is `YouWin`, so the pair reads as the two
 // outcomes of a run
 export function RunOver() {
   const theSecretWord = useAtomValue(wordChallengeTheSecretWordAtom);
@@ -25,7 +25,7 @@ export function RunOver() {
       secretWord={theSecretWord.value}
       message={
         <p>
-          <T>Better luck next time 😄</T>
+          <T>Better luck next time đź„</T>
         </p>
       }
     >

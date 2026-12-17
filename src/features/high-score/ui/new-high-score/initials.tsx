@@ -3,7 +3,7 @@ import { useState } from "react";
 
 // services, features, and other libraries
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { highScoreIsSubmittingAtom, highScoreMachineSendAtom } from "@/features/high-score/state/high-score";
+import { highScoreIsSubmittingAtom, highScoreMachineSendAtom } from "@/state/production";
 import { useGT } from "gt-react";
 
 // components

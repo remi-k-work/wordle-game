@@ -1,7 +1,7 @@
 // services, features, and other libraries
 import { cn } from "@/lib/utils";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { gameSettingsMachineSendAtom, gameSettingsSolutionsLanguageAtom } from "@/features/settings/state/game-settings";
+import { gameSettingsMachineSendAtom, gameSettingsSolutionsLanguageAtom } from "@/state/production";
 import { T, useGT } from "gt-react";
 
 // components

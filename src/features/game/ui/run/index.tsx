@@ -4,7 +4,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { motion } from "motion/react";
 import { T } from "gt-react";
 import { useLocale } from "gt-tanstack-start";
-import { runSessionRunScoreAtom, runSessionStreakAtom } from "@/features/game/state/run-session";
+import { runSessionRunScoreAtom, runSessionStreakAtom } from "@/state/production";
 import { useAnimatedCounter } from "@/hooks/use-animated-counter";
 
 // assets
@@ -60,7 +60,7 @@ function RunStat({ stat, counterRef, children }: RunStatProps) {
 }
 
 // Everything between the card and its two stats: the heading, and the row the
-// stats sit in. Stated once because the live card and its skeleton share it —
+// stats sit in. Stated once because the live card and its skeleton share it â€”
 // the two differ only in the values their stats show and whether those values
 // are animated
 function RunCardContent({

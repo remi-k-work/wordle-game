@@ -4,6 +4,9 @@ import { sessionIdAtom } from "@/features/player/state/player";
 import { toastManager } from "@/ui/toastify";
 import { createGameState } from "./create-game-state";
 
+// types
+export type { RunAction } from "@/features/game/state/factories/run-action";
+
 // Production owns exactly one game instance. The UI keeps importing the same
 // atom names from the feature state modules, which re-export this instance.
 const gameState = createGameState(RuntimeAtom, {

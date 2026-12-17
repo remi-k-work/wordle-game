@@ -2,7 +2,7 @@
 import { cn } from "@/lib/utils";
 import { Option } from "effect";
 import { useAtomValue } from "@effect/atom-react";
-import { gameDataKeypadAtom } from "@/features/game/state/game-data";
+import { gameDataKeypadAtom } from "@/state/production";
 
 // components
 import { Toolbar, ToolbarSkeleton } from "./toolbar";

@@ -1,7 +1,7 @@
 // services, features, and other libraries
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { alertIsForfeitRunAtom } from "@/state/alert";
-import { confirmForfeitRunAtom } from "@/features/game/state/run-session";
+import { alertIsForfeitRunAtom } from "@/state/production";
+import { confirmForfeitRunAtom } from "@/state/production";
 import { useGT } from "gt-react";
 
 // components

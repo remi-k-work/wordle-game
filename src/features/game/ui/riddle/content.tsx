@@ -1,6 +1,6 @@
 // services, features, and other libraries
 import { useAtomValue } from "@effect/atom-react";
-import { wordMetaIsAwaitingAtom, wordMetaIsLoadingAtom, wordMetaTheRiddleAtom, wordMetaTheRiddleAudioAtom } from "@/features/game/state/word-meta";
+import { wordMetaIsAwaitingAtom, wordMetaIsLoadingAtom, wordMetaTheRiddleAtom, wordMetaTheRiddleAudioAtom } from "@/state/production";
 
 // components
 import { T } from "gt-react";

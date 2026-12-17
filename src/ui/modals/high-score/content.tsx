@@ -3,7 +3,7 @@ import { Suspense, lazy } from "react";
 
 // services, features, and other libraries
 import { useAtomValue } from "@effect/atom-react";
-import { gameSettingsSolutionsLanguageAtom } from "@/features/settings/state/game-settings";
+import { gameSettingsSolutionsLanguageAtom } from "@/state/production";
 
 // components
 import { Top10HighScoresSkeleton } from "@/features/high-score/ui/top-10-high-scores/skeleton";

@@ -1,7 +1,7 @@
 // services, features, and other libraries
 import { cn } from "@/lib/utils";
 import { useAtomSet } from "@effect/atom-react";
-import { modalMachineSendAtom } from "@/state/modal";
+import { modalMachineSendAtom } from "@/state/production";
 import { T } from "gt-react";
 
 // components

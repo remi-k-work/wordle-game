@@ -5,7 +5,7 @@ import { ClientOnly } from "@tanstack/react-router";
 // services, features, and other libraries
 import { useAtomValue, useAtomMount } from "@effect/atom-react";
 import { playerSessionAtom } from "@/features/player/state/player";
-import { gameDataPhaseAtom } from "@/features/game/state/game-data";
+import { gameDataPhaseAtom } from "@/state/production";
 import { useGameKeyboardInput } from "@/features/game/hooks/use-game-keyboard-input";
 
 // components
@@ -21,7 +21,7 @@ function Game() {
 
   // The game board owns physical keyboard input for as long as it is on screen
   // The listener lives at the route shell (not inside `Main`) so `Main` stays
-  // purely presentational — it only renders the board grid
+  // purely presentational â€” it only renders the board grid
   useGameKeyboardInput();
 
   const phase = useAtomValue(gameDataPhaseAtom);

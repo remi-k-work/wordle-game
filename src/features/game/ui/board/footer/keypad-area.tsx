@@ -5,9 +5,9 @@ import { useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { Array, HashMap, Option, Result } from "effect";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { overdriveHacksKeypadColorsAtom } from "@/features/overdrive-hacks/state/overdrive-hacks";
-import { keyboardMachineSendAtom } from "@/features/game/state/keyboard";
-import { gameSettingsSolutionsLanguageAtom } from "@/features/settings/state/game-settings";
+import { overdriveHacksKeypadColorsAtom } from "@/state/production";
+import { keyboardMachineSendAtom } from "@/state/production";
+import { gameSettingsSolutionsLanguageAtom } from "@/state/production";
 
 // components
 import { KeypadPool, KeypadPoolSkeleton } from "./keypad-pool";

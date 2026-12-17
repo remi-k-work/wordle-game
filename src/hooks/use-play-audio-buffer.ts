@@ -1,7 +1,7 @@
 // services, features, and other libraries
 import { Effect, Schema } from "effect";
 import { sharedAtomRegistry } from "@/ui/atom-registry-provider";
-import { gameSettingsVoiceVolumeAtom } from "@/features/settings/state/game-settings";
+import { gameSettingsVoiceVolumeAtom } from "@/state/production";
 import { RuntimeClient } from "@/lib/runtime-client";
 
 // A rejected `audio.play()` is modeled as a typed error (not bare `unknown` in
@@ -58,7 +58,7 @@ function releaseMedia(audio: HTMLAudioElement) {
 // Log through the shared client runtime instead of a bare console call, so
 // browser warnings share the app's logging sink (fire-and-forget, mirroring the
 // machine Effect actions: failures cannot reject into a media event callback).
-// runFork (not `void runPromise`) — returns a Fiber, never a dangling Promise
+// runFork (not `void runPromise`) â€” returns a Fiber, never a dangling Promise
 const logWarning = (message: string, error?: unknown) => RuntimeClient.runFork(Effect.logWarning(message, error));
 
 // Plays a generated MP3 buffer (e.g. from OpenRouter `generateSpeech`)

@@ -1,6 +1,6 @@
 // services, features, and other libraries
 import { useAtomSet } from "@effect/atom-react";
-import { gameDataMachineSendAtom } from "@/features/game/state/game-data";
+import { gameDataMachineSendAtom } from "@/state/production";
 import { T } from "gt-react";
 
 // components

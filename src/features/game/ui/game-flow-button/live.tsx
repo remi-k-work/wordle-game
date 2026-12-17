@@ -2,8 +2,8 @@
 import { cn } from "@/lib/utils";
 import { Match } from "effect";
 import { useAtomSet } from "@effect/atom-react";
-import { alertMachineSendAtom } from "@/state/alert";
-import { runSessionMachineSendAtom } from "@/features/game/state/run-session";
+import { alertMachineSendAtom } from "@/state/production";
+import { runSessionMachineSendAtom } from "@/state/production";
 import { T, useGT } from "gt-react";
 
 // components
@@ -18,7 +18,7 @@ import { ForwardIcon, PowerIcon, PuzzlePieceIcon } from "@heroicons/react/24/out
 
 // types
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
-import type { RunAction } from "@/features/game/state/run-action";
+import type { RunAction } from "@/state/production";
 
 // Every prop of the button except `onClick`: the button's action is resolved from
 // the flow variant, so a caller's handler would be silently discarded here

@@ -11,7 +11,7 @@ import {
   runSessionRunScoreAtom,
   runSessionStreakAtom,
   runResultAtom,
-} from "@/features/game/state/run-session";
+} from "@/state/production";
 
 // components
 import { RunStatCell } from "./run-stat";

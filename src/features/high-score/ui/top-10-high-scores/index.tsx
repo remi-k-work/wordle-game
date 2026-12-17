@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 // services, features, and other libraries
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
-import { highScoreNewHighScoreIdAtom, top10HighScoresAtom } from "@/features/high-score/state/high-score";
+import { highScoreNewHighScoreIdAtom, top10HighScoresAtom } from "@/state/production";
 import { motion } from "motion/react";
 import { T } from "gt-react";
 
@@ -38,7 +38,7 @@ export function Top10HighScores({ solutionsLanguage }: Top10HighScoresProps) {
   const highlightedHighScoreId = newHighScoreId.valueOrUndefined;
 
   // React-owned handle to the highlighted row, handed to whichever row currently
-  // holds the new high score — the effect scrolls the element the table actually
+  // holds the new high score â€” the effect scrolls the element the table actually
   // rendered rather than querying the document by id
   const highlightedRowRef = useRef<HTMLTableRowElement>(null);
 

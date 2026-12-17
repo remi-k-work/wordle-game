@@ -1,6 +1,6 @@
 // services, features, and other libraries
 import { useAtomSet } from "@effect/atom-react";
-import { modalMachineSendAtom } from "@/state/modal";
+import { modalMachineSendAtom } from "@/state/production";
 
 // components
 import { Dialog } from "@base-ui/react/dialog";

@@ -1,13 +1,9 @@
 // services, features, and other libraries
 import { Option } from "effect";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import {
-  overdriveHacksIsApplyingOverrideAtom,
-  overdriveHacksTheOverrideAtom,
-  requestOverdriveHackAtom,
-} from "@/features/overdrive-hacks/state/overdrive-hacks";
-import { overdriveHacksCanApplyHackAtom } from "@/features/overdrive-hacks/state/can-apply";
-import { modalMachineSendAtom } from "@/state/modal";
+import { overdriveHacksIsApplyingOverrideAtom, overdriveHacksTheOverrideAtom, requestOverdriveHackAtom } from "@/state/production";
+import { overdriveHacksCanApplyHackAtom } from "@/state/production";
+import { modalMachineSendAtom } from "@/state/production";
 import { T } from "gt-react";
 
 // components
@@ -52,7 +48,7 @@ export function OverrideHackAction({ onClicked }: OverrideHackActionProps) {
         label={OVERRIDE_LABEL}
         badge={
           <HackBadge tone="ready">
-            <T>Ready ↗</T>
+            <T>Ready â†—</T>
           </HackBadge>
         }
         onClicked={() => {
