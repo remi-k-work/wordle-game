@@ -42,11 +42,11 @@ const seedFixture = seedGlobalPulse(FIXTURE_ROWS);
 const makeRequest = (sessionId: string): AnyChartArgs => Schema.decodeSync(AnyChartArgs)({ sessionId, solutionsLanguage: "Pl" });
 
 // The same service graph the production RPC handler builds (ChartsDB over
-// SqlClient), only with the driver swapped for the test container. Providing
-// ChartsDB here is what lets the last test drive the real pipeline — the
-// dropNull filter, the strict array decode and the `dieOnDbFailure`
-// escalation — instead of re-implementing it inline
-const ChartsDBLive = ChartsDB.layer.pipe(Layer.provideMerge(PgContainer.ClientLive));
+// SqlClient), only with the driver swapped for the test container. Provisioning
+// ChartsDB through `layerWithoutDependencies` is what lets the last test drive
+// the real pipeline — the dropNull filter, the strict array decode and the
+// `dieOnDbFailure` escalation — instead of re-implementing it inline
+const ChartsDBLive = ChartsDB.layerWithoutDependencies.pipe(Layer.provideMerge(PgContainer.ClientLive));
 
 describe("guess-distribution e2e", () => {
   it.layer(ChartsDBLive, { timeout: "120 seconds" })("A3 sentinel pattern", (it) => {
