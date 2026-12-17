@@ -1,9 +1,11 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
+import { AtomRegistry } from "effect/reactivity";
 import { createEffectActor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeGameSettingsMachine } from "@/features/settings/machines/game-settings";
+import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
 
 // types
 import type { GameCommandsShape } from "@/features/game/machines/protocol";
@@ -11,24 +13,22 @@ import type { GameCommandsShape } from "@/features/game/machines/protocol";
 // constants
 import { INITIAL_GAME_SETTINGS } from "@/features/settings/machines/game-settings/constants";
 
-// The language toggle fans out to the peer machines through atoms; these tests
-// cover the machine's own transitions, so the fan-out is recorded instead.
+// The language toggle fans out to the peer machines through `commands`; these
+// tests supply a recording command implementation at the machine's seam.
 const toggles: string[] = [];
 
-const noopCommands: GameCommandsShape = {
+const recordingCommands: GameCommandsShape = {
   requestNextWord: Effect.void,
   endPuzzle: Effect.void,
   forfeitRun: Effect.void,
-  applySolutionsLanguage: () => Effect.void,
+  applySolutionsLanguage: ({ solutionsLanguage }) => Effect.sync(() => void toggles.push(solutionsLanguage)),
   publishSecretWord: () => Effect.void,
   publishGameData: () => Effect.void,
 };
 
-const machine = makeGameSettingsMachine({ commands: () => noopCommands }).provide({
-  actions: {
-    onSolutionsLanguageToggled: ({ solutionsLanguage }) => Effect.sync(() => void toggles.push(solutionsLanguage)),
-  },
-});
+const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layerTest);
+
+const machine = makeGameSettingsMachine({ commands: () => recordingCommands });
 
 describe("gameSettingsMachine", () => {
   it.effect("toggles the solutions language and fans out the new one", () =>
@@ -40,7 +40,7 @@ describe("gameSettingsMachine", () => {
 
       expect(actor.getSnapshot().context.solutionsLanguage).toBe("Pl");
       expect(toggles).toEqual(["Pl"]);
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
   it.effect("clamps the voice settings to their ranges", () =>
@@ -52,6 +52,6 @@ describe("gameSettingsMachine", () => {
       yield* sendAndAwait(actor, { type: "voicePitchChanged", voicePitch: 9 });
 
       expect(actor.getSnapshot().context).toMatchObject({ voiceVolume: 1, voiceRate: 0.5, voicePitch: 1.5 });
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 });

@@ -1,40 +1,33 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, HashSet, Option } from "effect";
-import { Atom } from "effect/reactivity";
+import { Effect, HashSet, Layer, Option } from "effect";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { createEffectActor, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeWordChallengeMachine } from "@/features/game/machines/word-challenge";
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
+import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
 
 // types
 import type { EventFromLogic } from "xstate";
 import type { RunSession } from "@/features/game/machines/run-session/models";
 import type { makeRunSessionMachine } from "@/features/game/machines/run-session";
 
-// The word challenge's actions write telemetry and notify the run session
-// through shared atoms. These tests cover the machine's own transitions, so
-// those side effects are stubbed instead of standing up the atom runtime.
+const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layerTest);
+
+const runSessionEvents: Array<EventFromLogic<ReturnType<typeof makeRunSessionMachine>>> = [];
+
 const machine = makeWordChallengeMachine(
   {
     runSessionSnapshot: Atom.make<{ readonly context: RunSession }>({ context: INITIAL_RUN_SESSION() }),
     runSessionSend: Atom.writable<unknown, EventFromLogic<ReturnType<typeof makeRunSessionMachine>>>(
       () => undefined,
-      () => {}
+      (_ctx, event) => void runSessionEvents.push(event)
     ),
     telemetryAttributes: Effect.succeed({ sessionId: "test-session", solutionsLanguage: "En" }),
   },
   { revealDuration: 10, rejectedDuration: 10 }
-).provide({
-  actions: {
-    trackInvalidGuessSubmitted: () => Effect.void,
-    trackValidGuessSubmitted: () => Effect.void,
-    trackWordWon: () => Effect.void,
-    onWordWon: () => Effect.void,
-    trackWordLost: () => Effect.void,
-    onWordLost: () => Effect.void,
-  },
-});
+);
 
 const dictionary = Option.some(HashSet.fromIterable(["APPLE", "BANAN"]));
 
@@ -56,11 +49,12 @@ describe("wordChallengeMachine", () => {
 
       yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "ENTER" });
       expect(actor.getSnapshot().matches("rejected")).toBe(true);
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
-  it.effect("records a valid guess as the validating choice moves into revealing", () =>
+  it.live("records a valid guess as the validating choice moves into revealing and reports a win", () =>
     Effect.gen(function* () {
+      runSessionEvents.length = 0;
       const actor = yield* typeWord("APPLE");
 
       yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "ENTER" });
@@ -68,7 +62,10 @@ describe("wordChallengeMachine", () => {
       expect(snapshot.matches("revealing")).toBe(true);
       expect(snapshot.context.wordleGuesses).toEqual(["APPLE"]);
       expect(snapshot.context.currentGuessWord).toBe("");
-    }).pipe(Effect.scoped)
+
+      yield* waitFor(actor, (current) => current.matches("wordWon"));
+      expect(runSessionEvents).toEqual([expect.objectContaining({ type: "wordWon" })]);
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
   it.effect("rejects letters in blockedLettersChanged regardless of case", () =>
@@ -81,7 +78,7 @@ describe("wordChallengeMachine", () => {
       yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "c" });
 
       expect(actor.getSnapshot().context.currentGuessWord).toBe("C");
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
   it.live("keeps blockedLetters intact after a valid guess submission", () =>
@@ -97,7 +94,7 @@ describe("wordChallengeMachine", () => {
 
       yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "q" });
       expect(actor.getSnapshot().context.currentGuessWord).toBe("");
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
   it.effect("clears blockedLetters on secretWordPicked and solutionsLanguageChanged", () =>
@@ -115,6 +112,6 @@ describe("wordChallengeMachine", () => {
       yield* sendAndAwait(actor, { type: "secretWordPicked", theSecretWord: "APPLE" });
       yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "b" });
       expect(actor.getSnapshot().context.currentGuessWord).toBe("B");
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 });

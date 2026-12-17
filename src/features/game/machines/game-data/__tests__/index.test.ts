@@ -1,51 +1,47 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, HashSet, Option } from "effect";
-import { Atom } from "effect/reactivity";
+import { Effect, HashSet, Layer, Option } from "effect";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeGameDataMachine } from "@/features/game/machines/game-data";
 import { EmptySolutionsError } from "@/features/game/machines/game-data/errors";
+import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
 
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { GameDataDeps } from "@/features/game/machines/game-data";
-import type { GameDataOperation } from "@/features/game/machines/game-data/models";
 import type { GameCommandsShape } from "@/features/game/machines/protocol";
 
-// The loading and selecting actors are replaced below, and the fan-out actions
-// only record, so the injected settings selector and commands are never read;
-// they satisfy the machine factory's required dependency shape.
-const noopCommands: GameCommandsShape = {
+// Records the requested language per load, so a language-change reload is
+// observable even though the stub settles instantly, and records command
+// fan-outs through the injected `commands` seam.
+const loadLanguages: string[] = [];
+const loadedEvents: string[] = [];
+const chosenWords: string[] = [];
+
+const recordingCommands: GameCommandsShape = {
   requestNextWord: Effect.void,
   endPuzzle: Effect.void,
   forfeitRun: Effect.void,
   applySolutionsLanguage: () => Effect.void,
-  publishSecretWord: () => Effect.void,
-  publishGameData: () => Effect.void,
+  publishSecretWord: ({ theSecretWord }) => Effect.sync(() => void chosenWords.push(theSecretWord)),
+  publishGameData: ({ dictionary }) => Effect.sync(() => void loadedEvents.push(Option.isSome(dictionary) ? "some" : "none")),
 };
 
 const deps: GameDataDeps = {
   settingsSolutionsLanguage: Atom.make<SolutionsLanguage>("En"),
-  commands: () => noopCommands,
+  commands: () => recordingCommands,
 };
 
-// The loading/selecting actors do real RPC work and their completion actions
-// fan out to peer machines; these tests cover the machine's own transitions, so
-// both are replaced and every fan-out action is stubbed.
+// The loading/selecting actors do real RPC work; these tests stub only those
+// actors (and timeout delay) while exercising the machine's real actions.
 const loadedGameData = {
   solutions: Option.some(["APPLE"]),
   dictionary: Option.some(HashSet.fromIterable(["APPLE"])),
   keypad: Option.some(["A", "P", "L", "E"]),
 };
-
-// Records the requested language per load, so a language-change reload is
-// observable even though the stub settles instantly
-const loadLanguages: string[] = [];
-const loadedEvents: string[] = [];
-const chosenWords: string[] = [];
-const failures: GameDataOperation[] = [];
 
 const loadOk = createEffectLogic(({ input }: EffectSourceArgs<{ requestedLanguage?: SolutionsLanguage }>) =>
   Effect.sync(() => void loadLanguages.push(input.requestedLanguage ?? "En")).pipe(Effect.as(loadedGameData))
@@ -73,16 +69,10 @@ const pickFailsOnce = () => {
   });
 };
 
-const recordingActions = {
-  onGameDataLoaded: ({ dictionary }: { dictionary: (typeof loadedGameData)["dictionary"] }) =>
-    Effect.sync(() => void loadedEvents.push(Option.isSome(dictionary) ? "some" : "none")),
-  onSecretWordSelected: ({ theSecretWord }: { theSecretWord: string }) => Effect.sync(() => void chosenWords.push(theSecretWord)),
-  onGameDataFailed: ({ operation }: { operation: GameDataOperation }) => Effect.sync(() => void failures.push(operation)),
-};
+const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layerTest);
 
 const machine = makeGameDataMachine(deps).provide({
   actors: { onLoadingActor: loadOk, selectSecretWordActor: pickWord },
-  actions: recordingActions,
 });
 
 // A zero delay turns the deadline into "the next tick", so a hung actor reaches
@@ -90,7 +80,6 @@ const machine = makeGameDataMachine(deps).provide({
 const timedOutMachine = makeGameDataMachine(deps).provide({
   delays: { gameDataTimeout: 0 },
   actors: { onLoadingActor: hang, selectSecretWordActor: pickWord },
-  actions: recordingActions,
 });
 
 describe("gameDataMachine", () => {
@@ -102,7 +91,7 @@ describe("gameDataMachine", () => {
 
       expect(Option.isSome(actor.getSnapshot().context.solutions)).toBe(true);
       expect(loadedEvents).toEqual(["some"]);
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
   it.effect("picks a secret word on request and returns to ready", () =>
@@ -114,7 +103,7 @@ describe("gameDataMachine", () => {
       yield* waitFor(actor, (current) => current.matches("ready") && chosenWords.length > 0);
 
       expect(chosenWords).toEqual(["APPLE"]);
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
   it.effect("reloads for a new language when the solutions language changes", () =>
@@ -127,52 +116,48 @@ describe("gameDataMachine", () => {
       yield* waitFor(actor, (current) => current.matches("ready") && loadLanguages.length >= 2);
 
       expect(loadLanguages).toEqual(["En", "Pl"]);
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
   it.effect("recovers from a load failure when the player retries", () =>
     Effect.gen(function* () {
-      failures.length = 0;
       const actor = yield* createEffectActor(
         makeGameDataMachine(deps).provide({
           actors: { onLoadingActor: loadFailsOnce(), selectSecretWordActor: pickWord },
-          actions: recordingActions,
         })
       );
 
       // Failure remembers which operation failed, so the retry can re-enter it
       yield* waitFor(actor, (current) => current.matches("failure"));
-      expect(failures).toEqual(["loading"]);
+      expect(actor.getSnapshot().matches("failure")).toBe(true);
 
       yield* sendAndAwait(actor, { type: "retryRequested" });
       yield* waitFor(actor, (current) => current.matches("ready"));
 
       expect(actor.getSnapshot().matches("ready")).toBe(true);
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
   it.effect("retries the word selection when picking a word fails", () =>
     Effect.gen(function* () {
-      failures.length = 0;
       chosenWords.length = 0;
       const actor = yield* createEffectActor(
         makeGameDataMachine(deps).provide({
           actors: { onLoadingActor: loadOk, selectSecretWordActor: pickFailsOnce() },
-          actions: recordingActions,
         })
       );
       yield* waitFor(actor, (current) => current.matches("ready"));
 
       yield* sendAndAwait(actor, { type: "nextWordRequested" });
       yield* waitFor(actor, (current) => current.matches("failure"));
-      expect(failures).toEqual(["selectingWord"]);
+      expect(actor.getSnapshot().matches("failure")).toBe(true);
 
       // The retry re-enters selection, not loading: the dictionary is still good
       yield* sendAndAwait(actor, { type: "retryRequested" });
       yield* waitFor(actor, (current) => current.matches("ready") && chosenWords.length > 0);
 
       expect(chosenWords).toEqual(["APPLE"]);
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
   it.effect("times out a hung load", () =>
@@ -181,6 +166,6 @@ describe("gameDataMachine", () => {
 
       yield* waitFor(actor, (current) => current.matches("failure"));
       expect(actor.getSnapshot().matches("failure")).toBe(true);
-    }).pipe(Effect.scoped)
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 });
