@@ -35,14 +35,12 @@ const wordChallenge: WordChallenge = {
   startTime: Option.some(DateTime.makeUnsafe("2025-09-01T12:00:00Z")),
   wordScore: Option.some({ wordScore: 100, basePointsPerTurn: 10, speedMultiplier: 1.5, timeSeconds: 42 }),
   greyLetters: HashSet.empty(),
+  blockedLetters: HashSet.empty(),
 };
 
 // Each case gets a fresh metric registry and a recording tracer, so assertions
 // see only the metrics and spans the tracker emitted for that case.
-const withHarness = <A, E>(
-  layer: Layer.Layer<TelemetryTracker>,
-  makeEffect: (spans: Array<Tracer.Span>) => Effect.Effect<A, E, TelemetryTracker>
-) => {
+const withHarness = <A, E>(layer: Layer.Layer<TelemetryTracker>, makeEffect: (spans: Array<Tracer.Span>) => Effect.Effect<A, E, TelemetryTracker>) => {
   const spans: Array<Tracer.Span> = [];
   const tracer = Tracer.make({
     span: (options) => {
@@ -52,19 +50,14 @@ const withHarness = <A, E>(
     },
   });
 
-  return makeEffect(spans).pipe(
-    Effect.provide(layer),
-    Effect.provideService(Tracer.Tracer, tracer),
-    Effect.provideService(Metric.MetricRegistry, new Map())
-  );
+  return makeEffect(spans).pipe(Effect.provide(layer), Effect.provideService(Tracer.Tracer, tracer), Effect.provideService(Metric.MetricRegistry, new Map()));
 };
 
 // `Metric.Snapshot` is not exported by the package's declaration file, so derive
 // the snapshot type from the `Metric.snapshot` effect instead.
 type MetricSnapshot = Effect.Success<typeof Metric.snapshot>[number];
 
-const snapshotById = (snapshots: ReadonlyArray<MetricSnapshot>, id: string) =>
-  snapshots.find((snapshot) => snapshot.id === id);
+const snapshotById = (snapshots: ReadonlyArray<MetricSnapshot>, id: string) => snapshots.find((snapshot) => snapshot.id === id);
 
 const counterCount = (snapshots: ReadonlyArray<MetricSnapshot>, id: string) => {
   const snapshot = snapshotById(snapshots, id);

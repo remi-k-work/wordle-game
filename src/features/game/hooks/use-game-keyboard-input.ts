@@ -3,11 +3,11 @@ import { useEffect } from "react";
 
 // services, features, and other libraries
 import { useAtomSet } from "@effect/atom-react";
-import { keyboardMachineSendAtom } from "@/state/production";
+import { wordChallengeMachineSendAtom } from "@/state/production";
 
 // The game board owns physical keyboard input for as long as it is on screen
 export function useGameKeyboardInput() {
-  const keyboardMachineEvent = useAtomSet(keyboardMachineSendAtom);
+  const sendWordChallengeEvent = useAtomSet(wordChallengeMachineSendAtom);
 
   useEffect(() => {
     // Single AbortController removes the keyup listener on unmount or re-run
@@ -17,11 +17,11 @@ export function useGameKeyboardInput() {
       (ev) => {
         const isAltGr = ev.getModifierState("AltGraph");
         if ((ev.ctrlKey && !isAltGr) || ev.metaKey) return;
-        keyboardMachineEvent({ type: "keyPressed", pressedKey: ev.key });
+        sendWordChallengeEvent({ type: "keyPressed", pressedKey: ev.key });
       },
       { signal: controller.signal }
     );
 
     return () => controller.abort();
-  }, [keyboardMachineEvent]);
+  }, [sendWordChallengeEvent]);
 }

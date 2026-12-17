@@ -9,14 +9,14 @@ import type { WordChallenge } from "@/features/game/machines/word-challenge/mode
 import type { WordMeta } from "@/features/game/machines/word-meta/models";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { OverdriveHacksDeps } from "@/features/overdrive-hacks/machines/overdrive-hacks";
-import type { makeKeyboardMachine } from "@/features/game/machines/keyboard";
+import type { makeWordChallengeMachine } from "@/features/game/machines/word-challenge";
 import type { makeRunSessionMachine } from "@/features/game/machines/run-session";
 import type { modalMachine } from "@/machines/modal";
 
 // The hack tests override every actor and action, so the injected peers are
 // never read; they only satisfy the machine factory's required dependency shape.
 export const overdriveHacksMachineDeps: OverdriveHacksDeps = {
-  keyboardSend: Atom.writable<unknown, EventFromLogic<ReturnType<typeof makeKeyboardMachine>>>(
+  wordChallengeSend: Atom.writable<unknown, EventFromLogic<ReturnType<typeof makeWordChallengeMachine>>>(
     () => undefined,
     () => {}
   ),

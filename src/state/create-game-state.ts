@@ -6,7 +6,6 @@ import { alertMachine } from "@/machines/alert";
 import { modalMachine } from "@/machines/modal";
 import { makeGameCommands } from "@/features/game/state/factories/commands";
 import { makeGameDataMachine } from "@/features/game/machines/game-data";
-import { makeKeyboardMachine } from "@/features/game/machines/keyboard";
 import { makeConfirmForfeitRunAtom, makeRunSessionState } from "@/features/game/state/factories/run-session";
 import { makeRunActionAtom } from "@/features/game/state/factories/run-action";
 import { makeWordChallengeState } from "@/features/game/state/factories/word-challenge";
@@ -125,15 +124,9 @@ export const createGameState = (
   const wordMetaIsAwaitingAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches("awaitingTheSecretWord")));
   const wordMetaIsLoadingAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches("loading")));
 
-  // Input forwarding is wired to this instance's word challenge
-  const { snapshot: keyboardMachineAtom, send: keyboardMachineSendAtom } = createEagerMachineState(
-    runtime,
-    makeKeyboardMachine({ wordChallengeSend: wordChallenge.wordChallengeMachineSendAtom })
-  );
-
   // The hack store writes the instance peers and reads the puzzle's current state
   const overdriveHacks = makeOverdriveHacksState(runtime, {
-    keyboardSend: keyboardMachineSendAtom,
+    wordChallengeSend: wordChallenge.wordChallengeMachineSendAtom,
     runSessionSend: runSession.runSessionMachineSendAtom,
     modalSend: modalMachineSendAtom,
     runSessionRunScore: runSession.runSessionRunScoreAtom,
@@ -205,8 +198,6 @@ export const createGameState = (
     wordMetaWordDefinitionAudioAtom,
     wordMetaIsAwaitingAtom,
     wordMetaIsLoadingAtom,
-    keyboardMachineAtom,
-    keyboardMachineSendAtom,
     ...overdriveHacks,
     runActionAtom,
     overdriveHacksCanApplyHackAtom,

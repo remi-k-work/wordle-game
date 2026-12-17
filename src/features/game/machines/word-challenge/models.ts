@@ -19,6 +19,9 @@ export const WordChallenge = Schema.Struct({
 
   // Letters ruled out ("grey") by the submitted guesses — maintained at submit time so the per-keypress guard is an O(1) set lookup
   greyLetters: Schema.HashSet(Letter),
+
+  // Letters temporarily blocked (e.g. by an EMP Overdrive Hack) — kept separate from greyLetters so guess submission does not overwrite them
+  blockedLetters: Schema.HashSet(Letter),
 });
 
 // Events are part of the machine's interface; guards receive this union as `event`
@@ -27,6 +30,7 @@ export const Events = {
   gameDataLoaded: Schema.Struct({ dictionary: WordChallenge.fields.dictionary }),
   secretWordPicked: Schema.Struct({ theSecretWord: TheSecretWord }),
   keyPressed: Schema.Struct({ pressedKey: Schema.String }),
+  blockedLettersChanged: Schema.Struct({ blockedLetters: Schema.Array(Letter) }),
   runForfeited: Schema.Struct({}),
 };
 

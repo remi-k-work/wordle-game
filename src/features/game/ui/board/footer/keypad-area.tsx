@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Array, HashMap, Option, Result } from "effect";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { overdriveHacksKeypadColorsAtom } from "@/state/production";
-import { keyboardMachineSendAtom } from "@/state/production";
+import { wordChallengeMachineSendAtom } from "@/state/production";
 import { gameSettingsSolutionsLanguageAtom } from "@/state/production";
 
 // components
@@ -24,7 +24,7 @@ const KEYPAD_AREA_CLASSES = cn("block rounded-md bg-surface-3 p-1", "md:grid md:
 
 export function KeypadArea({ keys }: { keys: Keypad }) {
   const keypadColors = useAtomValue(overdriveHacksKeypadColorsAtom);
-  const keyboardMachineEvent = useAtomSet(keyboardMachineSendAtom);
+  const sendWordChallengeEvent = useAtomSet(wordChallengeMachineSendAtom);
 
   const availableKeys = Array.filterMap(keys, (letter) => {
     // Absent keys (nothing guessed yet) carry the empty color; only keys the player has genuinely ruled out are dropped
@@ -32,7 +32,7 @@ export function KeypadArea({ keys }: { keys: Keypad }) {
     return color === "grey" ? Result.failVoid : Result.succeed({ letter, color });
   });
 
-  const handleKeyPressed = useCallback((pressedKey: string) => keyboardMachineEvent({ type: "keyPressed", pressedKey }), [keyboardMachineEvent]);
+  const handleKeyPressed = useCallback((pressedKey: string) => sendWordChallengeEvent({ type: "keyPressed", pressedKey }), [sendWordChallengeEvent]);
 
   return (
     <section className={KEYPAD_AREA_CLASSES}>

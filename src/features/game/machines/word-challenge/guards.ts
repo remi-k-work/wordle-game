@@ -49,7 +49,7 @@ export const guards = {
     const key = classifyKey(event.pressedKey);
     if (key.kind !== "letter") return false;
 
-    // Prevent typing letters already ruled out by genuine guesses
-    return !HashSet.has(context.greyLetters, key.letter);
+    // Prevent typing letters already ruled out by genuine guesses or external blocks
+    return !HashSet.has(context.greyLetters, key.letter) && !HashSet.has(context.blockedLetters, key.letter);
   },
 };

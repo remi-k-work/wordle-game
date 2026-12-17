@@ -180,13 +180,25 @@ describe("run lifecycle and hack charging", () => {
         );
         assert.strictEqual(charged.context.runScore, scoreBefore - OVERDRIVE_HACK_COST("emp"));
 
-        // The nuked letters are also synced to the keyboard so they stop registering
-        const keyboard = yield* wait(
-          game.state.keyboardMachineAtom,
-          (snapshot) => snapshot.context.blockedLetters.length === empTargets.length,
-          "keyboard blocked letters synced"
+        // The nuked letters are synced directly to the word challenge and rejected on keypress
+        const blocked = yield* wait(
+          game.state.wordChallengeMachineAtom,
+          (snapshot) => HashSet.size(snapshot.context.blockedLetters) === empTargets.length,
+          "word challenge blocked letters synced"
         );
-        assert.deepStrictEqual(keyboard.context.blockedLetters, hacked.context.empNukedLetters);
+        assert.deepStrictEqual([...blocked.context.blockedLetters].sort(), empTargets);
+
+        // Typing a nuked letter is ignored, while a non-nuked letter still types
+        const nukedLetter = empTargets[0];
+        const allowedLetter = ["A", "B", "C", "D", "E", "F", "G"].find((l) => !empTargets.includes(l))!;
+        yield* run(Atom.set(game.state.wordChallengeMachineSendAtom, { type: "keyPressed", pressedKey: nukedLetter }));
+        yield* run(Atom.set(game.state.wordChallengeMachineSendAtom, { type: "keyPressed", pressedKey: allowedLetter }));
+        const afterTyping = yield* wait(
+          game.state.wordChallengeMachineAtom,
+          (snapshot) => snapshot.context.currentGuessWord === allowedLetter,
+          "allowed letter typed"
+        );
+        assert.strictEqual(afterTyping.context.currentGuessWord, allowedLetter);
       }),
     TEST_TIMEOUT
   );

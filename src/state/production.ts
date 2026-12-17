@@ -85,10 +85,6 @@ export const {
   wordMetaIsAwaitingAtom,
   wordMetaIsLoadingAtom,
 
-  // Keyboard
-  keyboardMachineAtom,
-  keyboardMachineSendAtom,
-
   // Overdrive hacks
   overdriveHacksMachineAtom,
   overdriveHacksMachineSendAtom,

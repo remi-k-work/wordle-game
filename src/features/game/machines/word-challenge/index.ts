@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { Option } from "effect";
+import { HashSet, Option } from "effect";
 import { assertEvent } from "xstate";
 import { setup } from "./setup";
 import { makeWordChallengeActions } from "./actions";
@@ -27,6 +27,12 @@ export const makeWordChallengeMachine = (deps: WordChallengeDeps, delays: WordCh
     on: {
       // Language changed → reset to awaiting new data
       solutionsLanguageChanged: { target: ".awaitingGameData", context: () => INITIAL_WORD_CHALLENGE() },
+
+      // External letter block list updated (e.g. EMP Overdrive Hack)
+      blockedLettersChanged: (args) => {
+        assertEvent(args.event, "blockedLettersChanged");
+        return { context: { blockedLetters: HashSet.fromIterable(args.event.blockedLetters) } };
+      },
 
       // Forfeit the active run
       runForfeited: { target: ".runForfeited" },

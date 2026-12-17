@@ -17,6 +17,7 @@ export const INITIAL_WORD_CHALLENGE = () =>
     startTime: Option.none(),
     wordScore: Option.none(),
     greyLetters: HashSet.empty<Letter>(),
+    blockedLetters: HashSet.empty<Letter>(),
   }) as const satisfies WordChallenge;
 
 // Shared empty dictionary reused for the no-guesses-yet case, so the per-keypress
