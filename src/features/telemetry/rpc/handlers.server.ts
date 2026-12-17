@@ -3,7 +3,6 @@ import { Effect, Layer } from "effect";
 import { RpcTelemetry } from "./requests";
 import { TelemetryDB } from "@/features/telemetry/services/telemetry-db";
 import { ChartsDB } from "@/features/charts/services/charts-db";
-import { PgLive } from "@/lib/pg.server";
 import { makeRpcHandler } from "@/domain/helpers.server";
 
 // constants
@@ -25,6 +24,6 @@ const RpcTelemetryLayer = RpcTelemetry.toLayer({
   getHardestWordsLeaderboard: (payload) => Effect.flatMap(ChartsDB, (db) => db.getHardestWordsLeaderboard(payload)),
   getBestRunTrophyCard: (payload) => Effect.flatMap(ChartsDB, (db) => db.getBestRunTrophyCard(payload)),
   // `provide` (not `provideMerge`) is deliberate: makeRpcHandler must claim only the Rpc.ToHandler output, never the DB services themselves
-}).pipe(Layer.provide(Layer.mergeAll(TelemetryDB.layer, ChartsDB.layer).pipe(Layer.provide(PgLive))));
+}).pipe(Layer.provide(Layer.mergeAll(TelemetryDB.layer, ChartsDB.layer)));
 
 export const handler = makeRpcHandler(RpcTelemetry, RPC_TELEMETRY_PATH, RpcTelemetryLayer);
