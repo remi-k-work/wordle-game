@@ -8,18 +8,18 @@ import { SolutionsLanguage } from "@/features/game/domain/models";
 import { dieOnDbFailure } from "@/domain/helpers";
 import { PgLive } from "@/lib/pg.server";
 
-// The ordering rule the SQL uses (`ORDER BY score DESC, streak DESC LIMIT 10`),
-// shared by the test layer's read and its qualification re-check.
+// The ordering rule the SQL uses, shared by the test layer's read and its qualification re-check
 const top10ForLanguage = (entries: ReadonlyArray<HighScoreEntry>, solutionsLanguage: SolutionsLanguage) =>
   entries
     .filter((entry) => entry.solutionsLang === solutionsLanguage)
     .sort((a, b) => b.score - a.score || b.streak - a.streak)
     .slice(0, 10);
 
-// Test-only: the mutable store behind `HighScoreDB.layerTest`, exposed so tests
-// can seed and inspect the board directly (the docs' test-ref pattern).
-export class HighScoreDBTestRef extends Context.Service<HighScoreDBTestRef, Ref.Ref<Array<HighScoreEntry>>>()("HighScoreDBTestRef") {
-  static readonly layer = Layer.effect(HighScoreDBTestRef, Ref.make(Array.empty<HighScoreEntry>()));
+// Test-only: the mutable store behind `HighScoreDB.layerTest`, exposed so tests can seed and inspect the board
+export class HighScoreDBTestRef extends Context.Service<HighScoreDBTestRef>()("HighScoreDBTestRef", {
+  make: Ref.make(Array.empty<HighScoreEntry>()),
+}) {
+  static readonly layer = Layer.effect(this, this.make);
 }
 
 // High-score reads/writes as defect-free Effects (dieOnDbFailure converts typed errors to defects); the shape is inferred from `make`
@@ -65,9 +65,7 @@ export class HighScoreDB extends Context.Service<HighScoreDB>()("HighScoreDB", {
   // Same `make` with the SQL client left open, so a test that forgets a fake fails to compile
   static readonly layerWithoutDependencies = Layer.effect(this, this.make);
 
-  // Test-only: an in-memory implementation with the same contract — the same
-  // ordering, the same `qualifiesForTop10` re-check, and ids allocated by the
-  // store — so handler and machine tests need no database.
+  // Test-only: in-memory implementation with the same contract (ordering, qualification re-check, allocated ids)
   static readonly layerTest = Layer.effect(
     HighScoreDB,
     Effect.gen(function* () {
@@ -88,8 +86,7 @@ export class HighScoreDB extends Context.Service<HighScoreDB>()("HighScoreDB", {
           score: request.score,
           streak: request.streak,
           solutionsLang: request.solutionsLang,
-          // A fixed timestamp keeps the test layer deterministic (the live layer
-          // lets the column's `NOW()` default fill `created_at`)
+          // A fixed timestamp keeps the test layer deterministic; the live layer lets NOW() fill created_at
           createdAt: DateTime.makeUnsafe(0),
         });
         yield* Ref.set(store, [...entries, entry]);

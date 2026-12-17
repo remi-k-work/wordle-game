@@ -13,8 +13,10 @@ interface TelemetryDBTestData {
 }
 
 // Test-only: the mutable store behind `TelemetryDB.layerTest`, exposed so tests can inspect what was written
-export class TelemetryDBTestRef extends Context.Service<TelemetryDBTestRef, Ref.Ref<TelemetryDBTestData>>()("TelemetryDBTestRef") {
-  static readonly layer = Layer.effect(TelemetryDBTestRef, Ref.make<TelemetryDBTestData>({ globalPulses: [], arcadeRunSummaries: [], runWordEvents: [] }));
+export class TelemetryDBTestRef extends Context.Service<TelemetryDBTestRef>()("TelemetryDBTestRef", {
+  make: Ref.make<TelemetryDBTestData>({ globalPulses: [], arcadeRunSummaries: [], runWordEvents: [] }),
+}) {
+  static readonly layer = Layer.effect(this, this.make);
 }
 
 // Telemetry writes as defect-free Effects (dieOnDbFailure converts typed errors to defects); the shape is inferred from `make`
