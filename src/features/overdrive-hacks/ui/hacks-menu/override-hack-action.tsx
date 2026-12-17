@@ -48,7 +48,7 @@ export function OverrideHackAction({ onClicked }: OverrideHackActionProps) {
         label={OVERRIDE_LABEL}
         badge={
           <HackBadge tone="ready">
-            <T>Ready â†—</T>
+            <T>Ready ↗</T>
           </HackBadge>
         }
         onClicked={() => {

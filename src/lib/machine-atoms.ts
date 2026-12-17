@@ -1,9 +1,11 @@
 // services, features, and other libraries
 import { AsyncResult, Atom } from "effect/reactivity";
+import { createActorAtoms } from "@xstate/effect/atom";
 
 // types
 import type { AnyStateMachine, EventFromLogic, SnapshotFrom } from "xstate";
 import type { ActorAtoms } from "@xstate/effect/atom";
+import type { RuntimeAtom } from "@/lib/runtime-client";
 
 // A bag is either built eagerly (static or absent input) or as an atom that
 // builds it on first read (input that only exists inside another atom read:
@@ -52,3 +54,7 @@ export const createMachineState = <M extends AnyStateMachine, ER = never>(
 
   return { snapshot, send };
 };
+
+// Convenience for eager machines that need no atom-wrapped input or onSnapshot hook
+export const createEagerMachineState = <M extends AnyStateMachine>(runtime: typeof RuntimeAtom, machine: M): MachineState<M> =>
+  createMachineState(machine, (createActorAtoms as unknown as (r: typeof RuntimeAtom, m: M) => ActorAtoms<M, never>)(runtime, machine));

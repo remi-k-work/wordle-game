@@ -26,7 +26,7 @@ interface GameFlowButtonProps extends GameFlowChromeProps {
 
 // `GameFlowButton` decides which variant to show (skeleton vs live); it only
 // subscribes to the derived variant atom, so it doesn't re-render on every
-// keystroke â€” only when the flow variant actually changes
+// keystroke — only when the flow variant actually changes
 // The chrome props are forwarded as one spread rather than re-listed per branch:
 // both variants accept the same contract, so re-stating each prop would be two
 // more places to keep in sync every time the button gains one
@@ -35,7 +35,7 @@ export function GameFlowButton(props: GameFlowButtonProps) {
 
   // `onClicked` is withheld from the skeleton instead of riding along with the
   // spread. A disabled skeleton has no action to notify anyone about, and leaving
-  // the key on the object would put it straight onto the DOM button â€” an unknown
+  // the key on the object would put it straight onto the DOM button — an unknown
   // attribute React warns about, since the skeleton neither uses nor types it.
   // Dropping it here is what makes the skeleton's `Omit` true at runtime and not
   // only in the type
@@ -47,7 +47,7 @@ export function GameFlowButton(props: GameFlowButtonProps) {
 // Fully static and shared with `GameFlowButtonLive` (see ./chrome): a change to
 // the button's base chrome has to land on the live button and its skeleton at the
 // same time, or the toolbar visibly reshapes the moment the flow variant resolves
-// â€” the same reason every other live/skeleton pair in the board states its chrome
+// — the same reason every other live/skeleton pair in the board states its chrome
 // once
 export function GameFlowButtonSkeleton({ className, keepText = false, ...rest }: Omit<GameFlowButtonProps, "onClicked">) {
   return (

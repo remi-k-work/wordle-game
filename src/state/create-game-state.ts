@@ -1,8 +1,7 @@
 // services, features, and other libraries
 import { Effect } from "effect";
 import { Atom } from "effect/reactivity";
-import { createActorAtoms } from "@xstate/effect/atom";
-import { createMachineState } from "@/lib/machine-atoms";
+import { createEagerMachineState } from "@/lib/machine-atoms";
 import { alertMachine } from "@/machines/alert";
 import { modalMachine } from "@/machines/modal";
 import { makeGameCommands } from "@/features/game/state/factories/commands";
@@ -58,10 +57,10 @@ export const createGameState = (
   };
 
   // Global machines: no peer deps
-  const { snapshot: modalMachineAtom, send: modalMachineSendAtom } = createMachineState(modalMachine, createActorAtoms(runtime, modalMachine));
+  const { snapshot: modalMachineAtom, send: modalMachineSendAtom } = createEagerMachineState(runtime, modalMachine);
   const modalIsOpenAtom = Atom.family((modalType: ModalType) => modalMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches(modalType))));
 
-  const { snapshot: alertMachineAtom, send: alertMachineSendAtom } = createMachineState(alertMachine, createActorAtoms(runtime, alertMachine));
+  const { snapshot: alertMachineAtom, send: alertMachineSendAtom } = createEagerMachineState(runtime, alertMachine);
   const alertIsForfeitRunAtom = alertMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches(ALERT_FORFEIT_RUN_STATE)));
 
   // Settings gate every run-core read; the toggle fans out through the
@@ -69,8 +68,10 @@ export const createGameState = (
   const gameSettings = makeGameSettingsState(runtime, { commands: commandsProvider });
 
   // High score shows its result through this instance's modal and toast sink
-  const highScoreMachine = makeHighScoreMachine({ modalSend: modalMachineSendAtom, showToast: options.showToast });
-  const { snapshot: highScoreMachineAtom, send: highScoreMachineSendAtom } = createMachineState(highScoreMachine, createActorAtoms(runtime, highScoreMachine));
+  const { snapshot: highScoreMachineAtom, send: highScoreMachineSendAtom } = createEagerMachineState(
+    runtime,
+    makeHighScoreMachine({ modalSend: modalMachineSendAtom, showToast: options.showToast })
+  );
   const highScoreNewHighScoreIdAtom = highScoreMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.newHighScoreId));
   const highScoreIsSubmittingAtom = highScoreMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches("submitting")));
   const highScoreIsFormVisibleAtom = highScoreMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches("form") || snapshot.matches("submitting")));
@@ -104,15 +105,19 @@ export const createGameState = (
   );
 
   // Game data and word metadata read the instance settings
-  const gameDataMachine = makeGameDataMachine({ settingsSolutionsLanguage: gameSettings.gameSettingsSolutionsLanguageAtom, commands: commandsProvider });
-  const { snapshot: gameDataMachineAtom, send: gameDataMachineSendAtom } = createMachineState(gameDataMachine, createActorAtoms(runtime, gameDataMachine));
+  const { snapshot: gameDataMachineAtom, send: gameDataMachineSendAtom } = createEagerMachineState(
+    runtime,
+    makeGameDataMachine({ settingsSolutionsLanguage: gameSettings.gameSettingsSolutionsLanguageAtom, commands: commandsProvider })
+  );
   const gameDataKeypadAtom = gameDataMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.keypad));
   const gameDataPhaseAtom = gameDataMachineAtom.pipe(
     Atom.map((snapshot): GameDataPhase => (snapshot.matches("failure") ? "failure" : snapshot.matches("loading") ? "loading" : "ready"))
   );
 
-  const wordMetaMachine = makeWordMetaMachine({ settingsSolutionsLanguage: gameSettings.gameSettingsSolutionsLanguageAtom });
-  const { snapshot: wordMetaMachineAtom, send: wordMetaMachineSendAtom } = createMachineState(wordMetaMachine, createActorAtoms(runtime, wordMetaMachine));
+  const { snapshot: wordMetaMachineAtom, send: wordMetaMachineSendAtom } = createEagerMachineState(
+    runtime,
+    makeWordMetaMachine({ settingsSolutionsLanguage: gameSettings.gameSettingsSolutionsLanguageAtom })
+  );
   const wordMetaTheRiddleAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.theRiddle));
   const wordMetaWordDefinitionAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.wordDefinition));
   const wordMetaTheRiddleAudioAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.theRiddleAudio));
@@ -121,8 +126,10 @@ export const createGameState = (
   const wordMetaIsLoadingAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches("loading")));
 
   // Input forwarding is wired to this instance's word challenge
-  const keyboardMachine = makeKeyboardMachine({ wordChallengeSend: wordChallenge.wordChallengeMachineSendAtom });
-  const { snapshot: keyboardMachineAtom, send: keyboardMachineSendAtom } = createMachineState(keyboardMachine, createActorAtoms(runtime, keyboardMachine));
+  const { snapshot: keyboardMachineAtom, send: keyboardMachineSendAtom } = createEagerMachineState(
+    runtime,
+    makeKeyboardMachine({ wordChallengeSend: wordChallenge.wordChallengeMachineSendAtom })
+  );
 
   // The hack store writes the instance peers and reads the puzzle's current state
   const overdriveHacks = makeOverdriveHacksState(runtime, {

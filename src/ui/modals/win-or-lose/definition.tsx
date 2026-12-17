@@ -17,11 +17,11 @@ export function Definition() {
   return (
     <>
       <p>
-        đź“–{" "}
+        📖{" "}
         {Option.getOrElse(wordDefinition, () => (
           <T>The secret word definition is unavailable.</T>
         ))}{" "}
-        đź“–
+        📖
       </p>
 
       <section className={DIALOG_FOOTER_CLASSES}>

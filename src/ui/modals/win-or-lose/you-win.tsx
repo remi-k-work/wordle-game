@@ -30,7 +30,7 @@ export function YouWin() {
             <b>
               <Var>{guessedTurn}</Var>
             </b>{" "}
-            guesses đź„
+            guesses 😄
           </p>
         </T>
       }

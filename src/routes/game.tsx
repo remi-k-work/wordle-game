@@ -21,7 +21,7 @@ function Game() {
 
   // The game board owns physical keyboard input for as long as it is on screen
   // The listener lives at the route shell (not inside `Main`) so `Main` stays
-  // purely presentational â€” it only renders the board grid
+  // purely presentational — it only renders the board grid
   useGameKeyboardInput();
 
   const phase = useAtomValue(gameDataPhaseAtom);

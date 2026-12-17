@@ -60,7 +60,7 @@ function RunStat({ stat, counterRef, children }: RunStatProps) {
 }
 
 // Everything between the card and its two stats: the heading, and the row the
-// stats sit in. Stated once because the live card and its skeleton share it â€”
+// stats sit in. Stated once because the live card and its skeleton share it —
 // the two differ only in the values their stats show and whether those values
 // are animated
 function RunCardContent({

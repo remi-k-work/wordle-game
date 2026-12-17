@@ -26,7 +26,7 @@ import { EMPTY_TILE_KEY, WORD_LENGTH } from "@/features/game/domain/constants";
 // The one class the row adds beyond its grid track, keyed by the reason it is
 // being added. `CurrentGuess` is the only component in the app that re-renders
 // on every keystroke, so the row's chrome is resolved once here rather than
-// re-merged through twMerge on each one â€” the same stance `GuessRow`,
+// re-merged through twMerge on each one — the same stance `GuessRow`,
 // `KeypadActionKey`, and `KeypadKey` take for their own chrome
 const CURRENT_GUESS_ROW_CLASSES = {
   // A rejected guess pulses the letters it is rejecting
@@ -35,8 +35,8 @@ const CURRENT_GUESS_ROW_CLASSES = {
 } as const;
 
 // One tile of the typing row, plus the two presentation facts it carries.
-// They are resolved in `buildCurrentGuessTiles` â€” which already walked the
-// typed letters and the reveals to decide what each tile holds â€” rather than
+// They are resolved in `buildCurrentGuessTiles` — which already walked the
+// typed letters and the reveals to decide what each tile holds — rather than
 // being re-derived per tile from index arithmetic in a child component. Keeping
 // them on the tile means the rule for "which tile bounces" and "which tile
 // glows" exists in exactly one place

@@ -12,7 +12,7 @@ import { GuessRow, GuessRowSkeleton } from "./guess-row";
 import { MAX_TURNS } from "@/features/game/domain/constants";
 
 // The board's grid shell, hoisted so the live board and its skeleton cannot drift
-// into different row tracks â€” which would reflow the whole board at the moment
+// into different row tracks — which would reflow the whole board at the moment
 // real content replaces the placeholder rows
 const BOARD_CLASSES = cn("grid min-h-full grid-cols-1 grid-rows-6 gap-1");
 

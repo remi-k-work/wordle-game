@@ -39,7 +39,7 @@ export function Voice() {
   // Memoized because `Select.Root` receives `items` as a prop: a freshly
   // allocated array every render gives the select a changed input each time, so
   // it re-derives its list state from an identical value. This is the one memo
-  // in the voice settings â€” every other value here is either a hoisted style
+  // in the voice settings — every other value here is either a hoisted style
   // constant or a primitive the select already compares by value
   //
   // The "Default" marker is translated inside the memo rather than hoisted into
@@ -48,7 +48,7 @@ export function Voice() {
   // invalidate the memo on every render. `gt` is itself memoized by gt-react
   // (bound to the active locale), so it is a sound dependency
   const voices = useMemo(() => {
-    const defaultVoiceMarker = ` â€” ${gt("Default")}`;
+    const defaultVoiceMarker = ` — ${gt("Default")}`;
     return speechVoices
       .filter((voice) => voice.lang.toLowerCase().startsWith(targetLangPrefix))
       .map(({ default: isDefault, name, lang }) => ({
@@ -59,7 +59,7 @@ export function Voice() {
 
   // A voice stored while the other solutions language was active is not among
   // this language's candidates, and Base UI renders a value with no matching
-  // item as its raw string â€” a stale English voice name inside the Polish
+  // item as its raw string — a stale English voice name inside the Polish
   // selector. Clamping the selection to the current list shows the placeholder
   // instead. The stored name is deliberately left untouched: `useSpeakText`
   // resolves it against the live voice list, where a name that no longer

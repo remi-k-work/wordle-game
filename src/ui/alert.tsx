@@ -37,7 +37,7 @@ export function Alert({ isOpen = false, title, onOkayed, children }: AlertProps)
             <section className={DIALOG_FOOTER_CLASSES}>
               {/* Plain buttons, not `AlertDialog.Close`: the alert is controlled by
                   the machine, and `Close` would additionally drive the Root's
-                  `onOpenChange` â€” which maps to `cancelled` â€” so OK would dispatch
+                  `onOpenChange` — which maps to `cancelled` — so OK would dispatch
                   both `okayed` and `cancelled`, and Cancel would dispatch
                   `cancelled` twice. Each button now has exactly one effect. */}
               <Button className="button" onClick={() => alertMachineEvent({ type: "okayed", onOkayed })}>
