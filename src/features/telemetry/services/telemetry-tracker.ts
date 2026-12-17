@@ -7,7 +7,7 @@ import type { RunDeathReason, SolutionsLanguage } from "@/features/game/domain/m
 import type { WordChallenge } from "@/features/game/machines/word-challenge/models";
 import type { RunSession } from "@/features/game/machines/run-session/models";
 
-// What the tracker needs from application state. The caller reads it at the moment of tracking, so the service itself never touches the atoms
+// What the tracker needs from application state, read by the caller at tracking time so the service itself never touches the atoms
 export type TelemetryAttributes = {
   readonly sessionId: string;
   readonly solutionsLanguage: SolutionsLanguage;
@@ -23,13 +23,11 @@ const guessedTurnOf = (wordChallenge: WordChallenge) => wordChallenge.currentTur
 const trackMetric = <Input>(attributes: TelemetryAttributes, metric: Metric.Metric<Input, unknown>, input: Input) =>
   Metric.update(metric.pipe(Metric.withAttributes(attributes)), input);
 
-// Run `f` with the present value and do nothing when the option is absent;
-// keeps the "skip if absent" policy in one place
+// Run `f` with the present value and do nothing when the option is absent, keeping the "skip if absent" policy in one place
 const whenSome = <A>(option: Option.Option<A>, f: (value: A) => Effect.Effect<void>): Effect.Effect<void> =>
   Option.match(option, { onNone: () => Effect.void, onSome: f });
 
-// This function logs the exact details of an event when a player wins the game (stream 1 -> run_word_event)
-// All three fields are required for the span; if any is absent the annotation is skipped instead of failing
+// Log the exact details of a won word when its run id, secret word and score are all present
 const logWordWon = Effect.fn(SPAN_LOG_WORD_WON)(function* (attributes: TelemetryAttributes, runSession: RunSession, wordChallenge: WordChallenge) {
   const { solutionsLanguage } = attributes;
   const guessedTurn = guessedTurnOf(wordChallenge);
@@ -41,9 +39,7 @@ const logWordWon = Effect.fn(SPAN_LOG_WORD_WON)(function* (attributes: Telemetry
   );
 });
 
-// A function to log the exact details of a completed arcade run session (stream 1 -> arcade_run_summary)
-// `runId` is always required; `theSecretWord` is only needed for "Guesses" deaths, so a missing secret word
-// degrades to "N/A" instead of failing the entire span annotation
+// Log the exact details of a completed run when its run id is present, with a missing secret word degraded to "N/A"
 const logRunCompleted = Effect.fn(SPAN_LOG_RUN_COMPLETED)(function* (
   attributes: TelemetryAttributes,
   runSession: RunSession,
@@ -54,12 +50,7 @@ const logRunCompleted = Effect.fn(SPAN_LOG_RUN_COMPLETED)(function* (
   const finalScore = runSession.runScore;
   const finalStreak = runSession.streak;
 
-  // We calculate the total real-world time the run was alive, clamped at 0 so a
-  // persisted `createdAt` ahead of the current clock (skew, tampering) cannot make
-  // the duration negative — `AddArcadeRunSummary` rejects negatives, which would
-  // drop the whole run summary downstream. The upper bound is `Infinity` ("none
-  // to enforce"), and `clamp` still folds a non-finite duration into the same
-  // floor rather than letting `NaN` reach the schema
+  // Clamp elapsed time at 0 so a persisted `createdAt` ahead of the clock cannot produce a negative duration
   const now = yield* DateTime.now;
   const createdAt = Option.getOrElse(runSession.createdAt, () => now);
   const durationSeconds = Number.clamp({ minimum: 0, maximum: Infinity })(DateTime.distance(createdAt, now).pipe(Duration.toSeconds, Math.floor));
@@ -111,7 +102,6 @@ const trackForfeitedRun = Effect.fnUntraced(function* (attributes: TelemetryAttr
   yield* trackMetric(attributes, metrics.arcadeRunLength, streak);
   yield* trackMetric(attributes, metrics.runDeathReason, "Forfeit");
 
-  // A function to log the exact details of a completed arcade run session (stream 1 -> arcade_run_summary)
   yield* logRunCompleted(attributes, runSession, wordChallenge, "Forfeit");
 });
 
@@ -127,7 +117,6 @@ const trackWordWon = Effect.fnUntraced(function* (attributes: TelemetryAttribute
   yield* trackMetric(attributes, metrics.gamesPlayed, 1);
   if (guessedTurn === 1) yield* trackMetric(attributes, metrics.perfectGames, 1);
 
-  // This function logs the exact details of an event when a player wins the game (stream 1 -> run_word_event)
   yield* logWordWon(attributes, runSession, wordChallenge);
 });
 
@@ -146,36 +135,24 @@ const trackWordLost = Effect.fnUntraced(function* (attributes: TelemetryAttribut
 
   yield* trackMetric(attributes, metrics.runDeathReason, "Guesses");
 
-  // A function to log the exact details of a completed arcade run session (stream 1 -> arcade_run_summary)
   yield* logRunCompleted(attributes, runSession, wordChallenge, "Guesses");
 });
 
 // Single surface for every telemetry event; the caller passes the current session attributes, so the layer has no state dependency and stays pure
-export class TelemetryTracker extends Context.Service<
-  TelemetryTracker,
-  {
-    readonly trackStartedNewRun: (attributes: TelemetryAttributes) => Effect.Effect<void>;
-    readonly trackForfeitedRun: (attributes: TelemetryAttributes, runSession: RunSession, wordChallenge: WordChallenge) => Effect.Effect<void>;
-    readonly trackValidGuessSubmitted: (attributes: TelemetryAttributes, wordChallenge: WordChallenge) => Effect.Effect<void>;
-    readonly trackInvalidGuessSubmitted: (attributes: TelemetryAttributes) => Effect.Effect<void>;
-    readonly trackWordWon: (attributes: TelemetryAttributes, runSession: RunSession, wordChallenge: WordChallenge) => Effect.Effect<void>;
-    readonly trackWordLost: (attributes: TelemetryAttributes, runSession: RunSession, wordChallenge: WordChallenge) => Effect.Effect<void>;
-  }
->()("TelemetryTracker") {
-  static readonly layer = Layer.succeed(
-    TelemetryTracker,
-    TelemetryTracker.of({
-      trackStartedNewRun,
-      trackForfeitedRun,
-      trackValidGuessSubmitted,
-      trackInvalidGuessSubmitted,
-      trackWordWon,
-      trackWordLost,
-    })
-  );
+export class TelemetryTracker extends Context.Service<TelemetryTracker>()("TelemetryTracker", {
+  make: Effect.succeed({
+    trackStartedNewRun,
+    trackForfeitedRun,
+    trackValidGuessSubmitted,
+    trackInvalidGuessSubmitted,
+    trackWordWon,
+    trackWordLost,
+  } as const),
+}) {
+  // Production: `make` as-is — its construction has no dependencies to provide
+  static readonly layer = Layer.effect(this, this.make);
 
-  // Test-only: every method is a no-op, so a test can provide the tracker
-  // without recording metrics or emitting spans.
+  // Test-only: every method is a no-op, so tests provide the tracker without recording metrics or emitting spans
   static readonly layerTest = Layer.succeed(
     TelemetryTracker,
     TelemetryTracker.of({
