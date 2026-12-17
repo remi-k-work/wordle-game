@@ -3,6 +3,9 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { AnyChartArgs, HardestWordsLeaderboardData } from "@/features/charts/domain/models";
 import { dieOnDbFailure } from "@/domain/helpers";
 
+// types
+import type { Effect } from "effect";
+
 export const hardestWordsLeaderboardQuery = (sql: SqlClient.SqlClient) => {
   const query = SqlSchema.findAll({
     Request: AnyChartArgs,
@@ -40,5 +43,5 @@ export const hardestWordsLeaderboardQuery = (sql: SqlClient.SqlClient) => {
     LIMIT 15`,
   });
 
-  return (request: AnyChartArgs) => dieOnDbFailure(query(request));
+  return (request: AnyChartArgs): Effect.Effect<ReadonlyArray<HardestWordsLeaderboardData>> => dieOnDbFailure(query(request));
 };

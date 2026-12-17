@@ -18,6 +18,7 @@
 Implemented as the third change set of the rollout.
 
 - `ChartsDB` is now shape-less (`Context.Service<ChartsDB>()("ChartsDB", { make })`), returns its methods `as const`, keeps inline parameter annotations and one-line comments, and drops the hand-written `ChartsDBShape` interface.
+- The query factories bind their row-codec generic on the inner call, and the frequency/leaderboard queries pin `ReadonlyArray` returns, so the inferred surface keeps the exact domain types `ChartsDBShape` declared (no `any[]` or mutable-array leakage).
 - `layer` is `Layer.effect(this, this.make).pipe(Layer.provide(PgLive))` (no SQL-client requirement); `layerWithoutDependencies` is `Layer.effect(this, this.make)` exposing `SqlClient.SqlClient`; `layerTest` accepts `Partial<ChartsDB["Service"]>` and behaves as before.
 - `vitest.config.mjs` aliases `cloudflare:workers` to a new stub (`src/lib/__tests__/cloudflare-workers-stub.ts`) whose `env.HYPERDRIVE` getter throws if a Node test ever builds the worker-wired layer.
 - `guess-distribution.e2e.test.ts` builds its `ChartsDBLive` layer from `ChartsDB.layerWithoutDependencies` over the test container, so the real `make` runs end to end.

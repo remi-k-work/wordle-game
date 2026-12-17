@@ -4,6 +4,7 @@ import { AnyChartArgs, RunDeathReasonFrequencyData } from "@/features/charts/dom
 import { dieOnDbFailure } from "@/domain/helpers";
 
 // types
+import type { Effect } from "effect";
 import type { MetricName } from "@/features/telemetry/domain/metrics";
 
 // Pinned to the telemetry registry's key so a metric rename surfaces here as a
@@ -27,5 +28,5 @@ export const runDeathReasonFrequencyQuery = (sql: SqlClient.SqlClient) => {
     ORDER BY reason ASC`,
   });
 
-  return (request: AnyChartArgs) => dieOnDbFailure(query(request));
+  return (request: AnyChartArgs): Effect.Effect<ReadonlyArray<RunDeathReasonFrequencyData>> => dieOnDbFailure(query(request));
 };

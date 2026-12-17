@@ -4,15 +4,16 @@ import { AnyChartArgs } from "@/features/charts/domain/models";
 import { dieOnDbFailure } from "@/domain/helpers";
 
 // types
+import type { Effect } from "effect";
 import type { BucketAlias, RowCodec } from "@/features/charts/domain/models";
 import type { MetricName } from "@/features/telemetry/domain/metrics";
 
 // Factory backing timeToSolve, arcadeStreak, guessDistribution
 export const makeHistogramDistributionQuery =
-  <R extends RowCodec>(sql: SqlClient.SqlClient) =>
+  (sql: SqlClient.SqlClient) =>
   // `bucketAlias` is interpolated into the statement text (not bound as a
   // parameter), hence the literal union; `metricName` is a bound parameter
-  (args: { metricName: MetricName; bucketAlias: BucketAlias; Result: R }) => {
+  <R extends RowCodec>(args: { metricName: MetricName; bucketAlias: BucketAlias; Result: R }) => {
     const query = SqlSchema.findAll({
       Request: AnyChartArgs,
       Result: args.Result,
@@ -29,5 +30,5 @@ export const makeHistogramDistributionQuery =
       ORDER BY ${sql(args.bucketAlias)} ASC NULLS LAST`,
     });
 
-    return (request: AnyChartArgs) => dieOnDbFailure(query(request));
+    return (request: AnyChartArgs): Effect.Effect<ReadonlyArray<R["Type"]>> => dieOnDbFailure(query(request));
   };

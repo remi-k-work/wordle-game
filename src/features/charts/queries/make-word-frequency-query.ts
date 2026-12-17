@@ -4,15 +4,16 @@ import { AnyChartArgs } from "@/features/charts/domain/models";
 import { dieOnDbFailure } from "@/domain/helpers";
 
 // types
+import type { Effect } from "effect";
 import type { RowCodec } from "@/features/charts/domain/models";
 import type { MetricName } from "@/features/telemetry/domain/metrics";
 
 // Factory backing openingGuesses + failedWords
 export const makeWordFrequencyQuery =
-  <R extends RowCodec>(sql: SqlClient.SqlClient) =>
+  (sql: SqlClient.SqlClient) =>
   // `metricName` is a bound parameter, so it is safe to interpolate; typing it
   // against the telemetry registry keeps the reader and the writer in step
-  (args: { metricName: MetricName; Result: R }) => {
+  <R extends RowCodec>(args: { metricName: MetricName; Result: R }) => {
     const query = SqlSchema.findAll({
       Request: AnyChartArgs,
       Result: args.Result,
@@ -34,5 +35,5 @@ export const makeWordFrequencyQuery =
       LIMIT 15`,
     });
 
-    return (request: AnyChartArgs) => dieOnDbFailure(query(request));
+    return (request: AnyChartArgs): Effect.Effect<ReadonlyArray<R["Type"]>> => dieOnDbFailure(query(request));
   };
