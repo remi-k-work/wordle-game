@@ -68,6 +68,28 @@ describe("wordChallengeMachine", () => {
     }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
+  it.live("reports a loss after six incorrect valid guesses", () =>
+    Effect.gen(function* () {
+      runSessionEvents.length = 0;
+      const lossDictionary = Option.some(HashSet.fromIterable(["APPLE", "BBBBB", "CCCCC", "DDDDD", "FFFFF", "GGGGG", "HHHHH"]));
+      const actor = yield* createEffectActor(machine);
+      yield* sendAndAwait(actor, { type: "gameDataLoaded", dictionary: lossDictionary });
+      yield* sendAndAwait(actor, { type: "secretWordPicked", theSecretWord: "APPLE" });
+
+      const guesses = ["BBBBB", "CCCCC", "DDDDD", "FFFFF", "GGGGG", "HHHHH"];
+      for (const [turn, guess] of guesses.entries()) {
+        for (const letter of guess) {
+          yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: letter });
+        }
+        yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "ENTER" });
+        if (turn < guesses.length - 1) yield* waitFor(actor, (current) => current.matches("typing"));
+      }
+
+      yield* waitFor(actor, (current) => current.matches("wordLost"));
+      expect(runSessionEvents).toEqual([{ type: "wordLost" }]);
+    }).pipe(Effect.scoped, Effect.provide(testLayer))
+  );
+
   it.effect("rejects letters in blockedLettersChanged regardless of case", () =>
     Effect.gen(function* () {
       const actor = yield* typeWord("");

@@ -73,15 +73,20 @@ describe("runSessionMachine", () => {
     }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 
-  it.effect("starts a new run and requests the first word", () =>
+  it.effect("starts a new run, clears any prior finished run, and requests the first word", () =>
     Effect.gen(function* () {
-      const { machine, commandCalls } = makeTestMachine();
+      const { machine, commandCalls, runResult } = makeTestMachine();
+      yield* Atom.set(
+        runResult,
+        Option.some({ runId: RUN_ID, createdAt: DateTime.makeUnsafe(0), finishedAt: DateTime.makeUnsafe(0), runScore: 100, streak: 1, deathReason: "Forfeit" })
+      );
       const actor = yield* createEffectActor(machine, { input: INITIAL_RUN_SESSION() });
 
       yield* sendAndAwait(actor, { type: "newRunStarted" });
       const snapshot = actor.getSnapshot();
       expect(snapshot.matches({ active: "playing" })).toBe(true);
       expect(Option.isSome(snapshot.context.runId)).toBe(true);
+      expect(Option.isNone(yield* Atom.get(runResult))).toBe(true);
       expect(commandCalls).toEqual(["requestNextWord"]);
     }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
