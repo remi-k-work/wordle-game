@@ -59,7 +59,7 @@
     "xstate": "^6.0.0-beta.13"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.1.0",
+    "@cloudflare/vite-plugin": "^2.1.1",
     "@effect/tsgo": "^0.78.0",
     "@effect/vitest": "^4.2.1",
     "@tailwindcss/vite": "^4.3.5",
@@ -70,7 +70,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "cf": "^1.1.0",
     "dotenv": "^18.0.10",
-    "gt": "^2.29.1",
+    "gt": "^2.29.2",
     "tailwindcss": "^4",
     "typescript": "^7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
