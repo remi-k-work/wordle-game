@@ -6,6 +6,9 @@ import { HighScoreDB } from "@/features/high-score/services/high-score-db";
 import { AddNewHighScore } from "@/features/high-score/machines/high-score/models";
 import { PgContainer, runDdlStatements } from "@/features/charts/queries/__tests__/_pg-container";
 
+// types
+import type { SolutionsLanguage } from "@/features/game/domain/models";
+
 // Mirrors the `high_score` DDL in seed/migrations/001_init_high_score.ts
 const HIGH_SCORE_DDL = `
 DROP TABLE IF EXISTS high_score;
@@ -27,37 +30,40 @@ CREATE TABLE high_score (
 );
 `;
 
-const ENTRY_COLUMNS = ["AAA", "AAB", "AAC", "AAD", "AAE", "AAF", "AAG", "AAH", "AAI", "AAJ", "AAK", "AAL", "AAM", "AAN"];
+interface SeedEntry {
+  readonly playerName: string;
+  readonly score: number;
+  readonly streak: number;
+  readonly solutionsLang: SolutionsLanguage;
+}
 
-const seedEntries = (rows: ReadonlyArray<{ readonly score: number; readonly streak: number; readonly solutionsLang: "En" | "Pl" }>) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* runDdlStatements(HIGH_SCORE_DDL);
-    yield* Effect.forEach(
-      rows,
-      (row, index) => sql`
-        INSERT INTO high_score (player_name, score, streak, solutions_lang)
-        VALUES (${ENTRY_COLUMNS[index]}, ${row.score}, ${row.streak}, ${row.solutionsLang})
-      `,
-      { discard: true }
-    );
-  });
+const seedEntries = Effect.fnUntraced(function* (rows: ReadonlyArray<SeedEntry>) {
+  const sql = yield* SqlClient.SqlClient;
+  yield* runDdlStatements(HIGH_SCORE_DDL);
+  yield* Effect.forEach(
+    rows,
+    (row) => sql`
+      INSERT INTO high_score (player_name, score, streak, solutions_lang)
+      VALUES (${row.playerName}, ${row.score}, ${row.streak}, ${row.solutionsLang})
+    `,
+    { discard: true }
+  );
+});
 
-const fullEnBoard = [
-  { score: 100, streak: 0, solutionsLang: "En" },
-  { score: 99, streak: 0, solutionsLang: "En" },
-  { score: 98, streak: 0, solutionsLang: "En" },
-  { score: 97, streak: 0, solutionsLang: "En" },
-  { score: 96, streak: 0, solutionsLang: "En" },
-  { score: 95, streak: 0, solutionsLang: "En" },
-  { score: 94, streak: 0, solutionsLang: "En" },
-  { score: 93, streak: 0, solutionsLang: "En" },
-  { score: 92, streak: 0, solutionsLang: "En" },
-  { score: 91, streak: 0, solutionsLang: "En" },
-] as const;
+const fullEnBoard: ReadonlyArray<SeedEntry> = [
+  { playerName: "AAA", score: 100, streak: 0, solutionsLang: "En" },
+  { playerName: "AAB", score: 99, streak: 0, solutionsLang: "En" },
+  { playerName: "AAC", score: 98, streak: 0, solutionsLang: "En" },
+  { playerName: "AAD", score: 97, streak: 0, solutionsLang: "En" },
+  { playerName: "AAE", score: 96, streak: 0, solutionsLang: "En" },
+  { playerName: "AAF", score: 95, streak: 0, solutionsLang: "En" },
+  { playerName: "AAG", score: 94, streak: 0, solutionsLang: "En" },
+  { playerName: "AAH", score: 93, streak: 0, solutionsLang: "En" },
+  { playerName: "AAI", score: 92, streak: 0, solutionsLang: "En" },
+  { playerName: "AAJ", score: 91, streak: 0, solutionsLang: "En" },
+];
 
-// The same service graph the production RPC handler builds (HighScoreDB over
-// SqlClient), only with the driver swapped for the test container
+// The production service graph (HighScoreDB over SqlClient) with the test container as the SQL driver
 const HighScoreDBLive = HighScoreDB.layerWithoutDependencies.pipe(Layer.provideMerge(PgContainer.ClientLive));
 
 describe("high-score-db e2e", () => {
@@ -65,20 +71,20 @@ describe("high-score-db e2e", () => {
     it.effect("returns a language's top ten ordered by score, then streak", () =>
       Effect.gen(function* () {
         yield* seedEntries([
-          { score: 100, streak: 1, solutionsLang: "En" },
-          { score: 200, streak: 2, solutionsLang: "En" },
-          { score: 200, streak: 5, solutionsLang: "En" },
-          { score: 150, streak: 9, solutionsLang: "En" },
-          { score: 50, streak: 0, solutionsLang: "En" },
-          { score: 120, streak: 0, solutionsLang: "En" },
-          { score: 130, streak: 0, solutionsLang: "En" },
-          { score: 140, streak: 0, solutionsLang: "En" },
-          { score: 110, streak: 0, solutionsLang: "En" },
-          { score: 90, streak: 0, solutionsLang: "En" },
-          { score: 80, streak: 0, solutionsLang: "En" },
-          { score: 60, streak: 0, solutionsLang: "En" },
-          { score: 999, streak: 0, solutionsLang: "Pl" },
-          { score: 998, streak: 0, solutionsLang: "Pl" },
+          { playerName: "AAA", score: 100, streak: 1, solutionsLang: "En" },
+          { playerName: "AAB", score: 200, streak: 2, solutionsLang: "En" },
+          { playerName: "AAC", score: 200, streak: 5, solutionsLang: "En" },
+          { playerName: "AAD", score: 150, streak: 9, solutionsLang: "En" },
+          { playerName: "AAE", score: 50, streak: 0, solutionsLang: "En" },
+          { playerName: "AAF", score: 120, streak: 0, solutionsLang: "En" },
+          { playerName: "AAG", score: 130, streak: 0, solutionsLang: "En" },
+          { playerName: "AAH", score: 140, streak: 0, solutionsLang: "En" },
+          { playerName: "AAI", score: 110, streak: 0, solutionsLang: "En" },
+          { playerName: "AAJ", score: 90, streak: 0, solutionsLang: "En" },
+          { playerName: "AAK", score: 80, streak: 0, solutionsLang: "En" },
+          { playerName: "AAL", score: 60, streak: 0, solutionsLang: "En" },
+          { playerName: "AAM", score: 999, streak: 0, solutionsLang: "Pl" },
+          { playerName: "AAN", score: 998, streak: 0, solutionsLang: "Pl" },
         ]);
 
         const db = yield* HighScoreDB;
