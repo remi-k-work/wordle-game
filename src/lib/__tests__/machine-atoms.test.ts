@@ -1,70 +1,36 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
-import { DateTime, Effect, Equal, Layer, Option } from "effect";
+import { Effect, Equal, Layer, Option, Schema } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { KeyValueStore } from "effect/persistence";
+import { setupEffect } from "@xstate/effect";
 import { createActorAtoms } from "@xstate/effect/atom";
 import { createMachineState } from "@/lib/machine-atoms";
-import { makeRunSessionMachine } from "@/features/game/machines/run-session";
-import { RunSession } from "@/features/game/machines/run-session/models";
 
-// constants
-import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
+const KEY = "@test/persistedState";
 
-// types
-import type { EventFromLogic } from "xstate";
-import type { GameCommandsShape } from "@/features/game/machines/protocol";
-import type { SolutionsLanguage } from "@/features/game/domain/models";
-import type { RunSession as RunSessionType, RunResult } from "@/features/game/machines/run-session/models";
-import type { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
-
-const KEY = "@test/runSession";
-
-const persistedRun: RunSessionType = {
-  runId: Option.some("00000000-0000-4000-8000-000000000001"),
-  createdAt: Option.some(DateTime.nowUnsafe()),
-  runScore: 12,
-  streak: 2,
-  bestRunScore: 42,
-  bestStreak: 3,
-};
-
-// The machine's real action implementations write to peer machines and RPC
-// services; the race under test is in the atom wiring, so every action (and
-// every injected peer) is a no-op.
-const noopCommands: GameCommandsShape = {
-  requestNextWord: Effect.void,
-  endPuzzle: Effect.void,
-  forfeitRun: Effect.void,
-  applySolutionsLanguage: () => Effect.void,
-  publishSecretWord: () => Effect.void,
-  publishGameData: () => Effect.void,
-};
-
-const runSessionMachine = makeRunSessionMachine({
-  runResult: Atom.writable<Option.Option<RunResult>, Option.Option<RunResult>>(
-    () => Option.none(),
-    () => {}
-  ),
-  settingsSolutionsLanguage: Atom.make<SolutionsLanguage>("En"),
-  highScoreSend: Atom.writable<unknown, EventFromLogic<ReturnType<typeof makeHighScoreMachine>>>(
-    () => undefined,
-    () => {}
-  ),
-  commands: () => noopCommands,
-  telemetryAttributes: Effect.succeed({ sessionId: "test-session", solutionsLanguage: "En" }),
+const PersistedState = Schema.Struct({
+  id: Schema.String,
+  score: Schema.Number,
 });
+type PersistedState = typeof PersistedState.Type;
 
-const noopActions = {
-  clearFinishedRun: () => Effect.void,
-  trackStartedNewRun: () => Effect.void,
-  saveFinishedRun: () => Effect.void,
-  trackForfeitedRun: () => Effect.void,
-  onRunFinished: () => Effect.void,
-  requestNextWord: () => Effect.void,
-  endPuzzle: () => Effect.void,
-  forfeitRun: () => Effect.void,
-};
+const DEFAULT_STATE: PersistedState = { id: "default", score: 0 };
+const persistedState: PersistedState = { id: "persisted-1", score: 42 };
+
+// Minimal local machine wired to KVS input/snapshot mirroring, keeping this
+// suite independent of any feature machine's commands or peer atoms
+const persistedMachine = setupEffect({
+  schemas: {
+    context: PersistedState,
+    input: PersistedState,
+  },
+}).createMachine({
+  id: "persistedMachine",
+  context: ({ input }) => input,
+  initial: "ready",
+  states: { ready: {} },
+});
 
 // A registry whose scheduled work is queued rather than run on a timer, so a test
 // can read before hydration and then drain the queue deterministically
@@ -88,66 +54,49 @@ const makeQueueRegistry = () => {
   return { registry, flush };
 };
 
-// A process-local KVS behind the same runtime the machine uses, so the test can
-// seed a persisted value and inspect what the app would actually store
-const makeMemoryStore = () => {
-  const values = new Map<string, string>();
-  const store = KeyValueStore.makeStringOnly({
-    get: (key) => Effect.sync(() => values.get(key)),
-    set: (key, value) => Effect.sync(() => void values.set(key, value)),
-    remove: (key) => Effect.sync(() => void values.delete(key)),
-    clear: Effect.sync(() => values.clear()),
-    size: Effect.sync(() => values.size),
-    keys: Effect.sync(() => Array.from(values.keys())),
-  });
-  return { store, values };
-};
-
 describe("persisted machine hydration", () => {
-  it.effect("builds the actor from the persisted run with a synchronous KVS", () =>
+  it.effect("builds the actor from persisted state with a synchronous KVS", () =>
     Effect.gen(function* () {
       const { registry, flush } = makeQueueRegistry();
-      const { store } = makeMemoryStore();
+      const store = yield* KeyValueStore.KeyValueStore;
 
-      // Seed the persisted run before the first read
-      yield* KeyValueStore.toSchemaStore(store, RunSession).set(KEY, persistedRun);
+      // Seed the persisted state before the first read
+      yield* KeyValueStore.toSchemaStore(store, PersistedState).set(KEY, persistedState);
 
       const runtime = Atom.context({ memoMap: Layer.makeMemoMapUnsafe() })(
         Layer.mergeAll(Layer.succeed(KeyValueStore.KeyValueStore, store), Layer.succeed(AtomRegistry.AtomRegistry, registry))
       );
 
-      // The production wiring from `run-session.ts`: a sync KVS read feeds the
-      // actor's input, and every snapshot is mirrored back into the same KVS
-      const machine = runSessionMachine.provide({ actions: noopActions });
-      const runSessionAtom = Atom.kvs({
+      // A sync KVS read feeds the actor's input, and every snapshot is mirrored
+      // back into the same KVS
+      const persistedAtom = Atom.kvs({
         runtime,
         key: KEY,
-        schema: RunSession,
-        defaultValue: INITIAL_RUN_SESSION,
+        schema: PersistedState,
+        defaultValue: () => DEFAULT_STATE,
       }).pipe(Atom.keepAlive);
 
-      const runSessionMachineBag = Atom.make((get) => createActorAtoms(runtime, machine, { input: get.once(runSessionAtom) })).pipe(Atom.keepAlive);
+      const machineBag = Atom.make((get) => createActorAtoms(runtime, persistedMachine, { input: get.once(persistedAtom) })).pipe(Atom.keepAlive);
 
-      const { snapshot } = createMachineState(machine, runSessionMachineBag, {
+      const { snapshot } = createMachineState(persistedMachine, machineBag, {
         onSnapshot: (get, current) => {
-          if (!Equal.equals(get.once(runSessionAtom), current.context)) get.set(runSessionAtom, current.context);
+          if (!Equal.equals(get.once(persistedAtom), current.context)) get.set(persistedAtom, current.context);
         },
       });
 
       // A synchronous KeyValueStore hydrates during the first read: there is no
-      // window where the actor can see the default. (A store that resolves in a
-      // later Effect turn would expose one; the composition-root wiring is
-      // covered by `state/__tests__/hydration.test.ts`.)
-      expect(registry.get(snapshot).context.runId).toEqual(persistedRun.runId);
+      // window where the actor can see the default. (Real Run & Game Settings
+      // composition-root hydration is covered by `state/__tests__/hydration.test.ts`.)
+      expect(registry.get(snapshot).context).toEqual(persistedState);
 
       // Let any still-scheduled runtime work settle; the actor must stay persisted
       flush();
-      expect(registry.get(snapshot).context.runId).toEqual(persistedRun.runId);
+      expect(registry.get(snapshot).context).toEqual(persistedState);
 
       // Reading the snapshot mirrors it back; the hydrated value must survive
       yield* Effect.sync(() => registry.get(snapshot));
       flush();
-      expect(yield* KeyValueStore.toSchemaStore(store, RunSession).get(KEY)).toEqual(Option.some(persistedRun));
-    })
+      expect(yield* KeyValueStore.toSchemaStore(store, PersistedState).get(KEY)).toEqual(Option.some(persistedState));
+    }).pipe(Effect.provide(KeyValueStore.layerMemory))
   );
 });
