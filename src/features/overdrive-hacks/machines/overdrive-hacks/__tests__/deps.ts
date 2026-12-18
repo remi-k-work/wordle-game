@@ -1,6 +1,7 @@
 // services, features, and other libraries
 import { Option } from "effect";
 import { Atom } from "effect/reactivity";
+import { makeEventSink } from "@/lib/__tests__/machine-harness";
 
 // types
 import type { EventFromLogic } from "xstate";
@@ -13,25 +14,29 @@ import type { makeWordChallengeMachine } from "@/features/game/machines/word-cha
 import type { makeRunSessionMachine } from "@/features/game/machines/run-session";
 import type { modalMachine } from "@/machines/modal";
 
-// The hack tests override every actor and action, so the injected peers are
-// never read; they only satisfy the machine factory's required dependency shape.
-export const overdriveHacksMachineDeps: OverdriveHacksDeps = {
-  wordChallengeSend: Atom.writable<unknown, EventFromLogic<ReturnType<typeof makeWordChallengeMachine>>>(
-    () => undefined,
-    () => {}
-  ),
-  runSessionSend: Atom.writable<unknown, EventFromLogic<ReturnType<typeof makeRunSessionMachine>>>(
-    () => undefined,
-    () => {}
-  ),
-  modalSend: Atom.writable<unknown, EventFromLogic<typeof modalMachine>>(
-    () => undefined,
-    () => {}
-  ),
-  theSecretWord: Atom.make<WordChallenge["theSecretWord"]>(Option.none()),
-  wordleGuesses: Atom.make<WordChallenge["wordleGuesses"]>([]),
-  keypad: Atom.make<GameData["keypad"]>(Option.none()),
-  theRiddle: Atom.make<WordMeta["theRiddle"]>(Option.none()),
-  wordDefinition: Atom.make<WordMeta["wordDefinition"]>(Option.none()),
-  settingsSolutionsLanguage: Atom.make<SolutionsLanguage>("En"),
+// Per-test dependencies for OverdriveHacks tests, with fresh recording sinks for
+// all three peer seams.
+export const makeOverdriveHacksDeps = () => {
+  const wordChallengeSink = makeEventSink<EventFromLogic<ReturnType<typeof makeWordChallengeMachine>>>();
+  const runSessionSink = makeEventSink<EventFromLogic<ReturnType<typeof makeRunSessionMachine>>>();
+  const modalSink = makeEventSink<EventFromLogic<typeof modalMachine>>();
+
+  const deps: OverdriveHacksDeps = {
+    wordChallengeSend: wordChallengeSink.atom,
+    runSessionSend: runSessionSink.atom,
+    modalSend: modalSink.atom,
+    theSecretWord: Atom.make<WordChallenge["theSecretWord"]>(Option.none()),
+    wordleGuesses: Atom.make<WordChallenge["wordleGuesses"]>([]),
+    keypad: Atom.make<GameData["keypad"]>(Option.none()),
+    theRiddle: Atom.make<WordMeta["theRiddle"]>(Option.none()),
+    wordDefinition: Atom.make<WordMeta["wordDefinition"]>(Option.none()),
+    settingsSolutionsLanguage: Atom.make<SolutionsLanguage>("En"),
+  };
+
+  return {
+    deps,
+    wordChallengeEvents: wordChallengeSink.events,
+    runSessionEvents: runSessionSink.events,
+    modalEvents: modalSink.events,
+  };
 };

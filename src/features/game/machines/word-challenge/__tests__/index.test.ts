@@ -1,144 +1,153 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, HashSet, Layer, Option } from "effect";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { Effect, HashSet, Option } from "effect";
+import { Atom } from "effect/reactivity";
 import { TestClock } from "effect/testing";
-import { createEffectActor } from "@xstate/effect";
-import { sendAndAwait } from "@xstate/effect/test";
 import { makeWordChallengeMachine } from "@/features/game/machines/word-challenge";
 import { WORD_CHALLENGE_DELAYS } from "@/features/game/machines/word-challenge/constants";
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
-import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
-import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
+import { makeEventSink, withActor } from "@/lib/__tests__/machine-harness";
 
 // types
 import type { EventFromLogic } from "xstate";
+import type { TestActorHandle } from "@/lib/__tests__/machine-harness";
 import type { RunSession } from "@/features/game/machines/run-session/models";
 import type { makeRunSessionMachine } from "@/features/game/machines/run-session";
 
-const testLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
+const makeTestMachine = () => {
+  const runSessionSink = makeEventSink<EventFromLogic<ReturnType<typeof makeRunSessionMachine>>>();
+  const machine = makeWordChallengeMachine({
+    runSessionSnapshot: Atom.make<{ readonly context: RunSession }>({ context: INITIAL_RUN_SESSION() }),
+    runSessionSend: runSessionSink.atom,
+    telemetryAttributes: Effect.succeed({ sessionId: "test-session", solutionsLanguage: "En" }),
+  });
 
-const runSessionEvents: Array<EventFromLogic<ReturnType<typeof makeRunSessionMachine>>> = [];
-
-const machine = makeWordChallengeMachine({
-  runSessionSnapshot: Atom.make<{ readonly context: RunSession }>({ context: INITIAL_RUN_SESSION() }),
-  runSessionSend: Atom.writable<unknown, EventFromLogic<ReturnType<typeof makeRunSessionMachine>>>(
-    () => undefined,
-    (_ctx, event) => void runSessionEvents.push(event)
-  ),
-  telemetryAttributes: Effect.succeed({ sessionId: "test-session", solutionsLanguage: "En" }),
-});
+  return { machine, runSessionEvents: runSessionSink.events };
+};
 
 const dictionary = Option.some(HashSet.fromIterable(["APPLE", "BANAN"]));
 
 // Drive the machine from `awaitingGameData` to `typing`
-const typeWord = Effect.fnUntraced(function* (word: string) {
-  const actor = yield* createEffectActor(machine);
-  yield* sendAndAwait(actor, { type: "gameDataLoaded", dictionary });
-  yield* sendAndAwait(actor, { type: "secretWordPicked", theSecretWord: "APPLE" });
+const setupWord = Effect.fnUntraced(function* (send: TestActorHandle<ReturnType<typeof makeTestMachine>["machine"]>["send"], word: string) {
+  yield* send({ type: "gameDataLoaded", dictionary });
+  yield* send({ type: "secretWordPicked", theSecretWord: "APPLE" });
   for (const letter of word) {
-    yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: letter });
+    yield* send({ type: "keyPressed", pressedKey: letter });
   }
-  return actor;
 });
 
 describe("wordChallengeMachine", () => {
-  it.effect("rejects an invalid guess through the validating choice and recovers to typing", () =>
-    Effect.gen(function* () {
-      const actor = yield* typeWord("ZZZZZ");
+  it.effect("rejects an invalid guess through the validating choice and recovers to typing", () => {
+    const { machine } = makeTestMachine();
+    return withActor(machine, ({ send, snapshot }) =>
+      Effect.gen(function* () {
+        yield* setupWord(send, "ZZZZZ");
 
-      yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "ENTER" });
-      expect(actor.getSnapshot().matches("rejected")).toBe(true);
+        yield* send({ type: "keyPressed", pressedKey: "ENTER" });
+        expect(snapshot().matches("rejected")).toBe(true);
 
-      yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.rejectedDuration);
-      expect(actor.getSnapshot().matches("typing")).toBe(true);
-    }).pipe(Effect.scoped, Effect.provide(testLayer))
-  );
+        yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.rejectedDuration);
+        expect(snapshot().matches("typing")).toBe(true);
+      })
+    );
+  });
 
-  it.effect("records a valid guess as the validating choice moves into revealing and reports a win", () =>
-    Effect.gen(function* () {
-      runSessionEvents.length = 0;
-      const actor = yield* typeWord("APPLE");
+  it.effect("records a valid guess as the validating choice moves into revealing and reports a win", () => {
+    const { machine, runSessionEvents } = makeTestMachine();
+    return withActor(machine, ({ send, snapshot }) =>
+      Effect.gen(function* () {
+        yield* setupWord(send, "APPLE");
 
-      yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "ENTER" });
-      const snapshot = actor.getSnapshot();
-      expect(snapshot.matches("revealing")).toBe(true);
-      expect(snapshot.context.wordleGuesses).toEqual(["APPLE"]);
-      expect(snapshot.context.currentGuessWord).toBe("");
+        yield* send({ type: "keyPressed", pressedKey: "ENTER" });
+        const current = snapshot();
+        expect(current.matches("revealing")).toBe(true);
+        expect(current.context.wordleGuesses).toEqual(["APPLE"]);
+        expect(current.context.currentGuessWord).toBe("");
 
-      yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.revealDuration);
-      expect(actor.getSnapshot().matches("wordWon")).toBe(true);
-      expect(runSessionEvents).toEqual([expect.objectContaining({ type: "wordWon" })]);
-    }).pipe(Effect.scoped, Effect.provide(testLayer))
-  );
-
-  it.effect("reports a loss after six incorrect valid guesses", () =>
-    Effect.gen(function* () {
-      runSessionEvents.length = 0;
-      const lossDictionary = Option.some(HashSet.fromIterable(["APPLE", "BBBBB", "CCCCC", "DDDDD", "FFFFF", "GGGGG", "HHHHH"]));
-      const actor = yield* createEffectActor(machine);
-      yield* sendAndAwait(actor, { type: "gameDataLoaded", dictionary: lossDictionary });
-      yield* sendAndAwait(actor, { type: "secretWordPicked", theSecretWord: "APPLE" });
-
-      const guesses = ["BBBBB", "CCCCC", "DDDDD", "FFFFF", "GGGGG", "HHHHH"];
-      for (const guess of guesses) {
-        for (const letter of guess) {
-          yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: letter });
-        }
-        yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "ENTER" });
         yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.revealDuration);
-      }
+        expect(snapshot().matches("wordWon")).toBe(true);
+        expect(runSessionEvents).toEqual([expect.objectContaining({ type: "wordWon" })]);
+      })
+    );
+  });
 
-      expect(actor.getSnapshot().matches("wordLost")).toBe(true);
-      expect(runSessionEvents).toEqual([{ type: "wordLost" }]);
-    }).pipe(Effect.scoped, Effect.provide(testLayer))
-  );
+  it.effect("reports a loss after six incorrect valid guesses", () => {
+    const { machine, runSessionEvents } = makeTestMachine();
+    return withActor(machine, ({ send, snapshot }) =>
+      Effect.gen(function* () {
+        const lossDictionary = Option.some(HashSet.fromIterable(["APPLE", "BBBBB", "CCCCC", "DDDDD", "FFFFF", "GGGGG", "HHHHH"]));
+        yield* send({ type: "gameDataLoaded", dictionary: lossDictionary });
+        yield* send({ type: "secretWordPicked", theSecretWord: "APPLE" });
 
-  it.effect("rejects letters in blockedLettersChanged regardless of case", () =>
-    Effect.gen(function* () {
-      const actor = yield* typeWord("");
+        const guesses = ["BBBBB", "CCCCC", "DDDDD", "FFFFF", "GGGGG", "HHHHH"];
+        for (const guess of guesses) {
+          for (const letter of guess) {
+            yield* send({ type: "keyPressed", pressedKey: letter });
+          }
+          yield* send({ type: "keyPressed", pressedKey: "ENTER" });
+          yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.revealDuration);
+        }
 
-      yield* sendAndAwait(actor, { type: "blockedLettersChanged", blockedLetters: ["A", "B"] });
-      yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "a" });
-      yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "B" });
-      yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "c" });
+        expect(snapshot().matches("wordLost")).toBe(true);
+        expect(runSessionEvents).toEqual([{ type: "wordLost" }]);
+      })
+    );
+  });
 
-      expect(actor.getSnapshot().context.currentGuessWord).toBe("C");
-    }).pipe(Effect.scoped, Effect.provide(testLayer))
-  );
+  it.effect("rejects letters in blockedLettersChanged regardless of case", () => {
+    const { machine } = makeTestMachine();
+    return withActor(machine, ({ send, snapshot }) =>
+      Effect.gen(function* () {
+        yield* setupWord(send, "");
 
-  it.effect("keeps blockedLetters intact after a valid guess submission", () =>
-    Effect.gen(function* () {
-      const actor = yield* typeWord("");
+        yield* send({ type: "blockedLettersChanged", blockedLetters: ["A", "B"] });
+        yield* send({ type: "keyPressed", pressedKey: "a" });
+        yield* send({ type: "keyPressed", pressedKey: "B" });
+        yield* send({ type: "keyPressed", pressedKey: "c" });
 
-      yield* sendAndAwait(actor, { type: "blockedLettersChanged", blockedLetters: ["Q"] });
-      for (const letter of "BANAN") {
-        yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: letter });
-      }
-      yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "ENTER" });
-      yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.revealDuration);
-      expect(actor.getSnapshot().matches("typing")).toBe(true);
+        expect(snapshot().context.currentGuessWord).toBe("C");
+      })
+    );
+  });
 
-      yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "q" });
-      expect(actor.getSnapshot().context.currentGuessWord).toBe("");
-    }).pipe(Effect.scoped, Effect.provide(testLayer))
-  );
+  it.effect("keeps blockedLetters intact after a valid guess submission", () => {
+    const { machine } = makeTestMachine();
+    return withActor(machine, ({ send, snapshot }) =>
+      Effect.gen(function* () {
+        yield* setupWord(send, "");
 
-  it.effect("clears blockedLetters on secretWordPicked and solutionsLanguageChanged", () =>
-    Effect.gen(function* () {
-      const actor = yield* typeWord("");
+        yield* send({ type: "blockedLettersChanged", blockedLetters: ["Q"] });
+        for (const letter of "BANAN") {
+          yield* send({ type: "keyPressed", pressedKey: letter });
+        }
+        yield* send({ type: "keyPressed", pressedKey: "ENTER" });
+        yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.revealDuration);
+        expect(snapshot().matches("typing")).toBe(true);
 
-      yield* sendAndAwait(actor, { type: "blockedLettersChanged", blockedLetters: ["A"] });
-      yield* sendAndAwait(actor, { type: "secretWordPicked", theSecretWord: "BANAN" });
-      yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "a" });
-      expect(actor.getSnapshot().context.currentGuessWord).toBe("A");
+        yield* send({ type: "keyPressed", pressedKey: "q" });
+        expect(snapshot().context.currentGuessWord).toBe("");
+      })
+    );
+  });
 
-      yield* sendAndAwait(actor, { type: "blockedLettersChanged", blockedLetters: ["B"] });
-      yield* sendAndAwait(actor, { type: "solutionsLanguageChanged" });
-      yield* sendAndAwait(actor, { type: "gameDataLoaded", dictionary });
-      yield* sendAndAwait(actor, { type: "secretWordPicked", theSecretWord: "APPLE" });
-      yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "b" });
-      expect(actor.getSnapshot().context.currentGuessWord).toBe("B");
-    }).pipe(Effect.scoped, Effect.provide(testLayer))
-  );
+  it.effect("clears blockedLetters on secretWordPicked and solutionsLanguageChanged", () => {
+    const { machine } = makeTestMachine();
+    return withActor(machine, ({ send, snapshot }) =>
+      Effect.gen(function* () {
+        yield* setupWord(send, "");
+
+        yield* send({ type: "blockedLettersChanged", blockedLetters: ["A"] });
+        yield* send({ type: "secretWordPicked", theSecretWord: "BANAN" });
+        yield* send({ type: "keyPressed", pressedKey: "a" });
+        expect(snapshot().context.currentGuessWord).toBe("A");
+
+        yield* send({ type: "blockedLettersChanged", blockedLetters: ["B"] });
+        yield* send({ type: "solutionsLanguageChanged" });
+        yield* send({ type: "gameDataLoaded", dictionary });
+        yield* send({ type: "secretWordPicked", theSecretWord: "APPLE" });
+        yield* send({ type: "keyPressed", pressedKey: "b" });
+        expect(snapshot().context.currentGuessWord).toBe("B");
+      })
+    );
+  });
 });

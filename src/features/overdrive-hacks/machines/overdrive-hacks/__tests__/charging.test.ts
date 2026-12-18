@@ -1,10 +1,10 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
-import { sendAndAwait } from "@xstate/effect/test";
+import { createEffectLogic } from "@xstate/effect";
 import { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
-import { overdriveHacksMachineDeps } from "./deps";
+import { hangLogic, withActor } from "@/lib/__tests__/machine-harness";
+import { makeOverdriveHacksDeps } from "./deps";
 
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
@@ -13,55 +13,59 @@ import type { EffectSourceArgs } from "@xstate/effect";
 // when the actor returns a result and does nothing when the actor yields none.
 // A stub EMP actor returns a fixed result, so that decision is observable
 // without the actor's atom reads (its domain logic is covered by the
-// candidates tests); the `hang` logic keeps the other actors inert.
-const charged: string[] = [];
-
-const hang = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.never);
+// candidates tests); `hangLogic` keeps the other actors inert.
 const empSucceeds = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.succeedSome(["X", "Y", "Z"]));
 const empYieldsNone = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.succeedNone);
 
-const recordingActions = {
-  syncBlockedLetters: () => Effect.void,
-  chargeHack: ({ overdriveHackId }: { overdriveHackId: string }) => Effect.sync(() => void charged.push(overdriveHackId)),
-  onOverrideHackApplied: () => Effect.void,
-  logHackFailure: () => Effect.void,
+const makeChargingMachine = (applyEmpHackActor: typeof empSucceeds | typeof empYieldsNone) => {
+  const { deps } = makeOverdriveHacksDeps();
+  const charged: string[] = [];
+
+  const machine = makeOverdriveHacksMachine(deps).provide({
+    actions: {
+      syncBlockedLetters: () => Effect.void,
+      chargeHack: ({ overdriveHackId }: { overdriveHackId: string }) => Effect.sync(() => void charged.push(overdriveHackId)),
+      onOverrideHackApplied: () => Effect.void,
+      logHackFailure: () => Effect.void,
+    },
+    actors: {
+      applyEmpHackActor,
+      applySonarHackActor: hangLogic,
+      applyOverrideHackActor: hangLogic,
+      fetchOverrideAudioActor: hangLogic,
+    },
+  });
+
+  return { machine, charged };
 };
 
-const empSucceedsMachine = makeOverdriveHacksMachine(overdriveHacksMachineDeps).provide({
-  actions: recordingActions,
-  actors: { applyEmpHackActor: empSucceeds, applySonarHackActor: hang, applyOverrideHackActor: hang, fetchOverrideAudioActor: hang },
-});
-
-const empYieldsNoneMachine = makeOverdriveHacksMachine(overdriveHacksMachineDeps).provide({
-  actions: recordingActions,
-  actors: { applyEmpHackActor: empYieldsNone, applySonarHackActor: hang, applyOverrideHackActor: hang, fetchOverrideAudioActor: hang },
-});
-
 describe("overdriveHacksMachine hack charging", () => {
-  it.effect("charges the run when the hack produces a result", () =>
-    Effect.gen(function* () {
-      charged.length = 0;
-      const actor = yield* createEffectActor(empSucceedsMachine);
-      yield* sendAndAwait(actor, { type: "puzzleStarted" });
-      yield* sendAndAwait(actor, { type: "hackRequested", overdriveHackId: "emp", runScore: 10_000 });
+  it.effect("charges the run when the hack produces a result", () => {
+    const { machine, charged } = makeChargingMachine(empSucceeds);
+    return withActor(machine, ({ send, waitFor }) =>
+      Effect.gen(function* () {
+        yield* send({ type: "puzzleStarted" });
+        yield* send({ type: "hackRequested", overdriveHackId: "emp", runScore: 10_000 });
 
-      yield* waitFor(actor, (current) => current.context.empNukedLetters.length > 0);
+        yield* waitFor((current) => current.context.empNukedLetters.length > 0);
 
-      expect(charged).toEqual(["emp"]);
-    }).pipe(Effect.scoped)
-  );
+        expect(charged).toEqual(["emp"]);
+      })
+    );
+  });
 
-  it.effect("does not charge the run when the hack yields none", () =>
-    Effect.gen(function* () {
-      charged.length = 0;
-      const actor = yield* createEffectActor(empYieldsNoneMachine);
-      yield* sendAndAwait(actor, { type: "puzzleStarted" });
-      yield* sendAndAwait(actor, { type: "hackRequested", overdriveHackId: "emp", runScore: 10_000 });
+  it.effect("does not charge the run when the hack yields none", () => {
+    const { machine, charged } = makeChargingMachine(empYieldsNone);
+    return withActor(machine, ({ send, waitFor, snapshot }) =>
+      Effect.gen(function* () {
+        yield* send({ type: "puzzleStarted" });
+        yield* send({ type: "hackRequested", overdriveHackId: "emp", runScore: 10_000 });
 
-      yield* waitFor(actor, (current) => current.matches({ active: "ready" }));
+        yield* waitFor((current) => current.matches({ active: "ready" }));
 
-      expect(actor.getSnapshot().context.empNukedLetters).toEqual([]);
-      expect(charged).toEqual([]);
-    }).pipe(Effect.scoped)
-  );
+        expect(snapshot().context.empNukedLetters).toEqual([]);
+        expect(charged).toEqual([]);
+      })
+    );
+  });
 });
