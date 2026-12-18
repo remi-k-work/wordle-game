@@ -1,7 +1,7 @@
 // services, features, and other libraries
-import { afterAll, assert, describe, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Option, Schema } from "effect";
-import { makeTestRuntime } from "./harness";
+import { makeTestGame } from "./harness";
 import { RunSession } from "@/features/game/machines/run-session/models";
 import { GameSettings } from "@/features/settings/machines/game-settings/models";
 
@@ -38,43 +38,30 @@ const persisted = new Map<string, string>([
   [SETTINGS_KEY, encodeSettings(persistedSettings)],
 ]);
 
-// One isolated instance over the real composition root, seeded before the first
-// atom read; nothing reads until the assertions below, so hydration is
-// deterministic and needs no sleep or module-cache ordering
-const game = makeTestRuntime({ persisted });
-
-// Machine boot + RPC round-trips are heavier than a pure Effect test and the
-// per-wait guards already turn a stuck state into a readable failure
-const TEST_TIMEOUT = 15_000;
-
-afterAll(async () => {
-  await game.dispose();
-});
-
 describe("persisted hydration", () => {
-  it.live(
-    "hydrates the run session and settings from a seeded KVS and mirrors them back",
-    () =>
-      Effect.sync(() => {
-        // The store is synchronous, so the first read already sees the persisted
-        // run: there is no window where the machine boots from the default. Every
-        // assertion here is a synchronous registry read, so no generator is needed.
-        const runSession = game.registry.get(game.state.runSessionMachineAtom);
-        assert.deepStrictEqual(runSession.context.runId, persistedRun.runId);
-        assert.strictEqual(runSession.context.runScore, persistedRun.runScore);
-        assert.strictEqual(runSession.context.streak, persistedRun.streak);
-        assert.strictEqual(runSession.context.bestRunScore, persistedRun.bestRunScore);
-        assert.strictEqual(runSession.context.bestStreak, persistedRun.bestStreak);
+  it.effect("hydrates the run session and settings from a seeded KVS and mirrors them back", () =>
+    Effect.gen(function* () {
+      // One isolated instance seeded before the first atom read; nothing reads
+      // until the assertions below, so hydration is deterministic
+      const game = yield* makeTestGame({ persisted });
 
-        // Settings hydrate from the same store, so a load that reads the language
-        // on its first turn never sees the default
-        assert.strictEqual(game.registry.get(game.state.gameSettingsSolutionsLanguageAtom), "Pl");
+      // The store is synchronous, so the first read already sees the persisted
+      // run: there is no window where the machine boots from the default.
+      const runSession = game.registry.get(game.state.runSessionMachineAtom);
+      assert.deepStrictEqual(runSession.context.runId, persistedRun.runId);
+      assert.strictEqual(runSession.context.runScore, persistedRun.runScore);
+      assert.strictEqual(runSession.context.streak, persistedRun.streak);
+      assert.strictEqual(runSession.context.bestRunScore, persistedRun.bestRunScore);
+      assert.strictEqual(runSession.context.bestStreak, persistedRun.bestStreak);
 
-        // Reading the snapshots mirrors them back; the persisted values must
-        // survive instead of being clobbered by the machine defaults
-        assert.strictEqual(game.values.get(RUN_KEY), encodeRun(persistedRun));
-        assert.strictEqual(game.values.get(SETTINGS_KEY), encodeSettings(persistedSettings));
-      }),
-    TEST_TIMEOUT
+      // Settings hydrate from the same store, so a load that reads the language
+      // on its first turn never sees the default
+      assert.strictEqual(game.registry.get(game.state.gameSettingsSolutionsLanguageAtom), "Pl");
+
+      // Reading the snapshots mirrors them back; the persisted values must
+      // survive instead of being clobbered by the machine defaults
+      assert.strictEqual(game.values.get(RUN_KEY), encodeRun(persistedRun));
+      assert.strictEqual(game.values.get(SETTINGS_KEY), encodeSettings(persistedSettings));
+    }).pipe(Effect.scoped)
   );
 });

@@ -18,7 +18,6 @@ import { makeTelemetryAttributes } from "@/features/telemetry/state/telemetry-at
 
 // types
 import type { GameCommandsProvider, GameCommandsShape } from "@/features/game/machines/protocol";
-import type { WordChallengeDelays } from "@/features/game/machines/word-challenge";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { OverdriveHackId } from "@/features/overdrive-hacks/domain/models";
 import type { ShowToast } from "@/features/high-score/machines/high-score";
@@ -38,15 +37,11 @@ type GameDataPhase = "loading" | "failure" | "ready";
 // provider only when an event runs, after construction has finished.
 // `showToast` is the app's toast sink: production passes the shared manager and
 // the harness a no-op, so the machine module never imports the UI runtime.
-// `wordChallengeDelays` is a test-only seam: it shrinks the reveal/reject windows
-// so a scenario does not sleep through the real animation timings; production
-// leaves it undefined and gets the machine defaults.
 export const createGameState = (
   runtime: typeof RuntimeAtom,
   options: {
     readonly sessionId: Atom.Atom<string>;
     readonly showToast: ShowToast;
-    readonly wordChallengeDelays?: WordChallengeDelays;
   }
 ) => {
   let commands: GameCommandsShape | undefined;
@@ -93,15 +88,11 @@ export const createGameState = (
   });
 
   // The word challenge reports to the run session and reads its context for telemetry
-  const wordChallenge = makeWordChallengeState(
-    runtime,
-    {
-      runSessionSnapshot: runSession.runSessionMachineAtom,
-      runSessionSend: runSession.runSessionMachineSendAtom,
-      telemetryAttributes,
-    },
-    options.wordChallengeDelays
-  );
+  const wordChallenge = makeWordChallengeState(runtime, {
+    runSessionSnapshot: runSession.runSessionMachineAtom,
+    runSessionSend: runSession.runSessionMachineSendAtom,
+    telemetryAttributes,
+  });
 
   // Game data and word metadata read the instance settings
   const { snapshot: gameDataMachineAtom, send: gameDataMachineSendAtom } = createEagerMachineState(

@@ -1,88 +1,68 @@
 // services, features, and other libraries
-import { afterAll, assert, describe, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
 import { Atom } from "effect/reactivity";
-import { makeTestRuntime, waitForAtom } from "./harness";
+import { makeTestGame } from "./harness";
 
 // types
 import type { TheSecretWord } from "@/features/game/domain/models";
-import type { AtomRegistry } from "effect/reactivity";
-
-// One isolated game instance per test file: later tests share it and re-establish
-// their own preconditions through the real commands instead of rebuilding it
-const game = makeTestRuntime();
-
-// Machine boot + runtime build is heavier than a pure Effect test and the
-// per-wait guards already turn a stuck state into a readable failure
-const TEST_TIMEOUT = 15_000;
+import type { TestGame } from "./harness";
 
 const dictionary = Option.some(HashSet.fromIterable(["crane", "slate", "trace"]));
 
-const run = <A, E>(command: Effect.Effect<A, E, AtomRegistry.AtomRegistry>): Effect.Effect<A> => Effect.promise(() => game.runCommand(command));
-
-const wait = <A>(atom: Atom.Atom<A>, predicate: (value: A) => boolean, label: string) => waitForAtom(game.registry, atom, predicate, { label });
-
 // The shared precondition for the fan-out tests: a closed modal, loaded data,
 // and a puzzle running in the word challenge and the overdrive hacks
-const startPuzzle = (theSecretWord: TheSecretWord = "crane") =>
+const startPuzzle = (game: TestGame, theSecretWord: TheSecretWord = "crane") =>
   Effect.gen(function* () {
-    yield* run(Atom.set(game.state.modalMachineSendAtom, { type: "closed" }));
-    yield* run(game.state.commands.publishGameData({ dictionary }));
-    yield* wait(game.state.wordChallengeMachineAtom, (snapshot) => snapshot.matches("idle"), "word challenge idle");
+    yield* game.run(Atom.set(game.state.modalMachineSendAtom, { type: "closed" }));
+    yield* game.run(game.state.commands.publishGameData({ dictionary }));
+    yield* game.wait(game.state.wordChallengeMachineAtom, (snapshot) => snapshot.matches("idle"), { label: "word challenge idle" });
 
-    yield* run(game.state.commands.publishSecretWord({ theSecretWord }));
-    const wordChallenge = yield* wait(game.state.wordChallengeMachineAtom, (snapshot) => snapshot.matches("typing"), "word challenge typing");
+    yield* game.run(game.state.commands.publishSecretWord({ theSecretWord }));
+    const wordChallenge = yield* game.wait(game.state.wordChallengeMachineAtom, (snapshot) => snapshot.matches("typing"), {
+      label: "word challenge typing",
+    });
 
-    yield* wait(game.state.overdriveHacksMachineAtom, (snapshot) => snapshot.matches("active"), "overdrive hacks active");
-    yield* wait(game.state.modalMachineAtom, (snapshot) => snapshot.matches("closed"), "modal closed");
+    yield* game.wait(game.state.overdriveHacksMachineAtom, (snapshot) => snapshot.matches("active"), { label: "overdrive hacks active" });
+    yield* game.wait(game.state.modalMachineAtom, (snapshot) => snapshot.matches("closed"), { label: "modal closed" });
     return wordChallenge;
   });
 
-afterAll(async () => {
-  await game.dispose();
-});
-
 describe("cross-machine protocol", () => {
-  it.live(
-    "publishSecretWord starts the word, the hacks, and the metadata",
-    () =>
-      Effect.gen(function* () {
-        const wordChallenge = yield* startPuzzle();
+  it.effect("publishSecretWord starts the word, the hacks, and the metadata", () =>
+    Effect.gen(function* () {
+      const game = yield* makeTestGame();
+      const wordChallenge = yield* startPuzzle(game);
 
-        assert.strictEqual(Option.getOrNull(wordChallenge.context.theSecretWord), "crane");
-        assert.deepStrictEqual(wordChallenge.context.dictionary, dictionary);
+      assert.strictEqual(Option.getOrNull(wordChallenge.context.theSecretWord), "crane");
+      assert.deepStrictEqual(wordChallenge.context.dictionary, dictionary);
 
-        yield* wait(game.state.wordMetaMachineAtom, (snapshot) => snapshot.matches("ready"), "word meta ready");
-      }),
-    TEST_TIMEOUT
+      yield* game.wait(game.state.wordMetaMachineAtom, (snapshot) => snapshot.matches("ready"), { label: "word meta ready" });
+    }).pipe(Effect.scoped)
   );
 
-  it.live(
-    "endPuzzle stops the hacks and opens the status modal",
-    () =>
-      Effect.gen(function* () {
-        yield* startPuzzle();
+  it.effect("endPuzzle stops the hacks and opens the status modal", () =>
+    Effect.gen(function* () {
+      const game = yield* makeTestGame();
+      yield* startPuzzle(game);
 
-        yield* run(game.state.commands.endPuzzle);
+      yield* game.run(game.state.commands.endPuzzle);
 
-        yield* wait(game.state.overdriveHacksMachineAtom, (snapshot) => snapshot.matches("idle"), "overdrive hacks idle");
-        yield* wait(game.state.modalMachineAtom, (snapshot) => snapshot.matches("status"), "status modal");
-      }),
-    TEST_TIMEOUT
+      yield* game.wait(game.state.overdriveHacksMachineAtom, (snapshot) => snapshot.matches("idle"), { label: "overdrive hacks idle" });
+      yield* game.wait(game.state.modalMachineAtom, (snapshot) => snapshot.matches("status"), { label: "status modal" });
+    }).pipe(Effect.scoped)
   );
 
-  it.live(
-    "forfeitRun abandons the word, stops the hacks, and opens the status modal",
-    () =>
-      Effect.gen(function* () {
-        yield* startPuzzle();
+  it.effect("forfeitRun abandons the word, stops the hacks, and opens the status modal", () =>
+    Effect.gen(function* () {
+      const game = yield* makeTestGame();
+      yield* startPuzzle(game);
 
-        yield* run(game.state.commands.forfeitRun);
+      yield* game.run(game.state.commands.forfeitRun);
 
-        yield* wait(game.state.wordChallengeMachineAtom, (snapshot) => snapshot.matches("runForfeited"), "word challenge forfeited");
-        yield* wait(game.state.overdriveHacksMachineAtom, (snapshot) => snapshot.matches("idle"), "overdrive hacks idle");
-        yield* wait(game.state.modalMachineAtom, (snapshot) => snapshot.matches("status"), "status modal");
-      }),
-    TEST_TIMEOUT
+      yield* game.wait(game.state.wordChallengeMachineAtom, (snapshot) => snapshot.matches("runForfeited"), { label: "word challenge forfeited" });
+      yield* game.wait(game.state.overdriveHacksMachineAtom, (snapshot) => snapshot.matches("idle"), { label: "overdrive hacks idle" });
+      yield* game.wait(game.state.modalMachineAtom, (snapshot) => snapshot.matches("status"), { label: "status modal" });
+    }).pipe(Effect.scoped)
   );
 });

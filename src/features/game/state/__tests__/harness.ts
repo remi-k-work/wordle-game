@@ -1,7 +1,8 @@
 // services, features, and other libraries
-import { Deferred, Duration, Effect, Layer, Schema } from "effect";
+import { Clock, Deferred, Duration, Effect, Layer, Schema } from "effect";
 import { KeyValueStore } from "effect/persistence";
 import { Atom, AtomRegistry } from "effect/reactivity";
+import { TestClock } from "effect/testing";
 import { RpcGameClient } from "@/features/game/rpc/client";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
 import { RpcOverdriveHacksClient } from "@/features/overdrive-hacks/rpc/client";
@@ -74,13 +75,15 @@ export const waitForAtom = <A>(
     // subscription cannot be missed
     check(registry.get(atom));
 
-    return yield* Deferred.await(deferred).pipe(
+    const clock = yield* Clock.Clock;
+    const waitEffect = Deferred.await(deferred).pipe(
       Effect.timeoutOrElse({
         duration: timeout,
         orElse: () => Effect.fail(new AtomWaitTimeout({ label, timeoutMillis: Duration.toMillis(timeout) })),
-      }),
-      Effect.ensuring(Effect.sync(() => unsubscribe?.()))
+      })
     );
+
+    return yield* ("withLive" in clock ? TestClock.withLive(waitEffect) : waitEffect).pipe(Effect.ensuring(Effect.sync(() => unsubscribe?.())));
   });
 };
 
@@ -101,12 +104,9 @@ interface TestGameRuntimeOptions {
 // KVS. The `ManagedRuntime` shares the atom runtime's memo map, so command
 // effects run against exactly the services and registry the machine actors use.
 // The raw KVS map is returned so a scenario can seed or inspect persisted values
-export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
-  const registry = AtomRegistry.make();
-  const values = new Map<string, string>(options.persisted);
+const buildTestLayer = (registry: AtomRegistry.AtomRegistry, values: Map<string, string>, options: TestGameRuntimeOptions) => {
   const store = makeMemoryKeyValueStore(values);
-
-  const layer = Layer.mergeAll(
+  return Layer.mergeAll(
     makeMainLayer({
       gameRpc: layerFake(RpcGameClient, {
         fetchSolutions: () => Effect.succeedNone,
@@ -126,27 +126,40 @@ export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
     }),
     freshMetricRegistry
   );
+};
 
-  const { RuntimeAtom, RuntimeClient } = makeRuntime(layer);
-  // Tests don't assert on telemetry, so a static session id is enough. The word
-  // challenge runs with shrunken reveal/reject windows: the assertions only care
-  // about the resulting state, not the animation timing, and the real 1.5s/4s
-  // windows would add ~11s to the run-lifecycle scenario alone
+// Scoped Game Instance fixture for `it.effect`: shares the test's `TestClock`
+// with `RuntimeAtom` so XState `after` delays advance deterministically under
+// `TestClock.adjust`, and disposes the isolated `AtomRegistry` on scope exit
+export const makeTestGame = Effect.fn("makeTestGame")(function* (options: TestGameRuntimeOptions = {}) {
+  const clock = yield* Clock.Clock;
+  const values = new Map<string, string>(options.persisted);
+
+  const registry = yield* Effect.acquireRelease(
+    Effect.sync(() => AtomRegistry.make()),
+    (reg) => Effect.sync(() => reg.dispose())
+  );
+
+  const layer = Layer.mergeAll(buildTestLayer(registry, values, options), Layer.succeed(Clock.Clock, clock));
+  const { RuntimeAtom } = makeRuntime(layer);
   const state = createGameState(RuntimeAtom, {
     sessionId: Atom.make("test-session"),
     // The high score's success toast goes to the shared UI manager in production;
     // a scenario asserts the resulting machine/atom state, not the toast, so a
     // no-op keeps the UI runtime out of the tests
     showToast: () => {},
-    wordChallengeDelays: { revealDuration: 25, rejectedDuration: 25 },
   });
 
-  const runCommand = <A, E>(command: Effect.Effect<A, E, AtomRegistry.AtomRegistry>): Promise<A> => RuntimeClient.runPromise(command);
+  const run = <A, E>(command: Effect.Effect<A, E, AtomRegistry.AtomRegistry>): Effect.Effect<A, E> =>
+    Effect.provideService(command, AtomRegistry.AtomRegistry, registry);
 
-  const dispose = async () => {
-    await RuntimeClient.dispose();
-    registry.dispose();
-  };
+  const wait = <A>(
+    atom: Atom.Atom<A>,
+    predicate: (value: A) => boolean,
+    waitOptions?: { readonly label?: string; readonly timeout?: Duration.Input }
+  ): Effect.Effect<A, AtomWaitTimeout> => waitForAtom(registry, atom, predicate, waitOptions);
 
-  return { registry, state, values, runCommand, dispose };
-};
+  return { registry, state, values, run, wait };
+});
+
+export type TestGame = Effect.Success<ReturnType<typeof makeTestGame>>;
