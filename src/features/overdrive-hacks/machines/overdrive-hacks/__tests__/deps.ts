@@ -14,8 +14,8 @@ import type { makeWordChallengeMachine } from "@/features/game/machines/word-cha
 import type { makeRunSessionMachine } from "@/features/game/machines/run-session";
 import type { modalMachine } from "@/machines/modal";
 
-// Per-test dependencies for OverdriveHacks tests, seeded with valid puzzle
-// defaults and fresh recording sinks for all three peer seams.
+// Per-test dependencies for OverdriveHacks tests, seeded with valid Word
+// Challenge defaults and fresh recording sinks for all three peer seams.
 export const makeOverdriveHacksDeps = () => {
   const wordChallengeSink = makeEventSink<EventFromLogic<ReturnType<typeof makeWordChallengeMachine>>>();
   const runSessionSink = makeEventSink<EventFromLogic<ReturnType<typeof makeRunSessionMachine>>>();

@@ -14,7 +14,7 @@ import type { OverdriveHackId } from "@/features/overdrive-hacks/domain/models";
 // constants
 import { OVERDRIVE_HACK_COST } from "@/features/overdrive-hacks/domain/constants";
 
-// The real actors read the seeded puzzle state atoms and call
+// The real actors read the seeded Word Challenge state atoms and call
 // `RpcOverdriveHacksClient` for Override clues and audio. Stubbing only the
 // RPC client via `layerFake` exercises the machine, actions, and actors end to end.
 const OVERRIDE_AUDIO = new Uint8Array([1, 2, 3]);
