@@ -43,12 +43,15 @@ const typeWord = Effect.fnUntraced(function* (word: string) {
 });
 
 describe("wordChallengeMachine", () => {
-  it.effect("rejects an invalid guess through the validating choice", () =>
+  it.effect("rejects an invalid guess through the validating choice and recovers to typing", () =>
     Effect.gen(function* () {
       const actor = yield* typeWord("ZZZZZ");
 
       yield* sendAndAwait(actor, { type: "keyPressed", pressedKey: "ENTER" });
       expect(actor.getSnapshot().matches("rejected")).toBe(true);
+
+      yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.rejectedDuration);
+      expect(actor.getSnapshot().matches("typing")).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(testLayer))
   );
 

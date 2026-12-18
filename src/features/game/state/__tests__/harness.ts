@@ -98,12 +98,9 @@ interface TestGameRuntimeOptions {
   readonly persisted?: ReadonlyMap<string, string>;
 }
 
-// Builds one isolated game instance per test file on the real composition root:
-// the main layer is rebuilt with fake RPC clients for every feature, the real
-// telemetry tracker, a fresh atom registry and metric registry, and an in-memory
-// KVS. The `ManagedRuntime` shares the atom runtime's memo map, so command
-// effects run against exactly the services and registry the machine actors use.
-// The raw KVS map is returned so a scenario can seed or inspect persisted values
+// Builds the isolated test layer on the real composition root: fake RPC
+// clients for every feature, the real telemetry tracker, a fresh metric
+// registry, the given atom registry, and an in-memory KVS backed by `values`
 const buildTestLayer = (registry: AtomRegistry.AtomRegistry, values: Map<string, string>, options: TestGameRuntimeOptions) => {
   const store = makeMemoryKeyValueStore(values);
   return Layer.mergeAll(
