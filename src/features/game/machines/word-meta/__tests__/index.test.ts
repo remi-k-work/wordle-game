@@ -6,8 +6,10 @@ import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeWordMetaMachine } from "@/features/game/machines/word-meta";
 import { RpcGameClient } from "@/features/game/rpc/client";
+import { layerFake } from "@/domain/__tests__/rpc-client-fake";
 
 // types
+import type { RpcClientFake } from "@/domain/__tests__/rpc-client-fake";
 import type { EffectSourceArgs } from "@xstate/effect";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { WordMetaDeps } from "@/features/game/machines/word-meta";
@@ -22,8 +24,8 @@ const deps = (language: SolutionsLanguage = "En"): WordMetaDeps => ({
 
 // Only the four metadata procedures the machine calls are faked; any other call
 // would fail loudly, so a stray dependency shows up as a test failure
-const withClient = (fake: Parameters<typeof RpcGameClient.layerFake>[0]) =>
-  Layer.mergeAll(RpcGameClient.layerFake(fake), Layer.succeed(AtomRegistry.AtomRegistry, AtomRegistry.make()));
+const withClient = (fake: RpcClientFake<typeof RpcGameClient>) =>
+  Layer.mergeAll(layerFake(RpcGameClient, fake), Layer.succeed(AtomRegistry.AtomRegistry, AtomRegistry.make()));
 
 // Records which procedures ran and which language they were asked for, so the
 // short-circuiting and the injected-selector seam are both observable

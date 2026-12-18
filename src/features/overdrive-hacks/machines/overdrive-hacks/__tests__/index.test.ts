@@ -6,6 +6,7 @@ import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
+import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
 import { overdriveHacksMachineDeps } from "./deps";
 
 // types
@@ -26,7 +27,7 @@ const wordChallengeEvents: Array<EventFromLogic<ReturnType<typeof makeWordChalle
 const runSessionEvents: Array<EventFromLogic<ReturnType<typeof makeRunSessionMachine>>> = [];
 const modalEvents: Array<EventFromLogic<typeof modalMachine>> = [];
 
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
+const testLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
 
 const hang = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.never);
 

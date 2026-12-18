@@ -8,6 +8,7 @@ import { makeRunSessionMachine } from "@/features/game/machines/run-session";
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
 import { INITIAL_WORD_CHALLENGE } from "@/features/game/machines/word-challenge/constants";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
+import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
 
 // types
 import type { EventFromLogic } from "xstate";
@@ -16,7 +17,7 @@ import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { RunResult } from "@/features/game/machines/run-session/models";
 import type { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
 
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
+const testLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
 
 const makeTestMachine = () => {
   const commandCalls: string[] = [];

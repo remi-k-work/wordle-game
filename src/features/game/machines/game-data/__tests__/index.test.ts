@@ -7,6 +7,7 @@ import { sendAndAwait } from "@xstate/effect/test";
 import { makeGameDataMachine } from "@/features/game/machines/game-data";
 import { EmptySolutionsError } from "@/features/game/machines/game-data/errors";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
+import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
 
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
@@ -69,7 +70,7 @@ const pickFailsOnce = () => {
   });
 };
 
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
+const testLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
 
 const machine = makeGameDataMachine(deps).provide({
   actors: { onLoadingActor: loadOk, selectSecretWordActor: pickWord },

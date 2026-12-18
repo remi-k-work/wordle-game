@@ -23,7 +23,6 @@ export interface MainLayerOverrides {
   readonly highScoreRpc?: typeof RpcHighScoreClient.layer;
   readonly overdriveHacksRpc?: typeof RpcOverdriveHacksClient.layer;
   readonly telemetryRpc?: typeof RpcTelemetryClient.layer;
-  readonly telemetryTracker?: typeof TelemetryTracker.layer;
   readonly atomRegistry?: Layer.Layer<AtomRegistry.AtomRegistry>;
   readonly keyValueStore?: Layer.Layer<KeyValueStore.KeyValueStore>;
 }
@@ -52,7 +51,7 @@ export const makeMainLayer = (overrides: MainLayerOverrides = {}) =>
     overrides.highScoreRpc ?? RpcHighScoreClient.layer,
     overrides.overdriveHacksRpc ?? RpcOverdriveHacksClient.layer,
     telemetryReadyLayer(overrides.telemetryRpc ?? RpcTelemetryClient.layer),
-    overrides.telemetryTracker ?? TelemetryTracker.layer,
+    TelemetryTracker.layer,
     makeAtomReadyLayer(overrides)
   );
 

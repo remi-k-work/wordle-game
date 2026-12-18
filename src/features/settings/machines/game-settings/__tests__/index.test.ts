@@ -6,6 +6,7 @@ import { createEffectActor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeGameSettingsMachine } from "@/features/settings/machines/game-settings";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
+import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
 
 // types
 import type { GameCommandsShape } from "@/features/game/machines/protocol";
@@ -26,7 +27,7 @@ const recordingCommands: GameCommandsShape = {
   publishGameData: () => Effect.void,
 };
 
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
+const testLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
 
 const machine = makeGameSettingsMachine({ commands: () => recordingCommands });
 

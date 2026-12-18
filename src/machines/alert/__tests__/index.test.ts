@@ -6,13 +6,14 @@ import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { alertMachine } from "@/machines/alert";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
+import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
 
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
 
 // The confirm callback is supplied by the caller; these tests use a hanging
 // actor only where the mid-flight `submitting` state matters.
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
+const testLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
 
 const ran: string[] = [];
 

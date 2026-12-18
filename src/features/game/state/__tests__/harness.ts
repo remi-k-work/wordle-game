@@ -6,14 +6,19 @@ import { RpcGameClient } from "@/features/game/rpc/client";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
 import { RpcOverdriveHacksClient } from "@/features/overdrive-hacks/rpc/client";
 import { RpcTelemetryClient } from "@/features/telemetry/rpc/client";
-import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
+import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
+import { layerFake } from "@/domain/__tests__/rpc-client-fake";
 import { makeMainLayer, makeRuntime } from "@/lib/runtime-client";
 import { createGameState } from "@/state/create-game-state";
 
+// types
+import type { RpcClientFake } from "@/domain/__tests__/rpc-client-fake";
+
 // These integration tests drive one game instance built by the real composition
-// root. `makeMainLayer` is rebuilt with fake RPCs, the silent telemetry tracker,
-// a fresh registry, and an in-memory KVS, so no test touches the browser
-// singletons and no `vi.mock` of the production module is needed.
+// root. `makeMainLayer` is rebuilt with fake RPCs, the real telemetry tracker
+// (the telemetry worker is not started), a fresh atom registry and metric
+// registry, and an in-memory KVS, so no test touches the browser singletons and
+// no `vi.mock` of the production module is needed.
 
 // Reported when a fan-out never reaches the expected machine state
 class AtomWaitTimeout extends Schema.TaggedError<AtomWaitTimeout, { readonly brand: unique symbol }>()("AtomWaitTimeout", {
@@ -82,8 +87,8 @@ export const waitForAtom = <A>(
 // The RPCs a scenario can override; everything left out keeps the silent
 // `None`/failing defaults, so a test only pays for the content it actually drives
 interface TestGameRuntimeOptions {
-  readonly gameRpc?: Parameters<typeof RpcGameClient.layerFake>[0];
-  readonly highScoreRpc?: Parameters<typeof RpcHighScoreClient.layerFake>[0];
+  readonly gameRpc?: RpcClientFake<typeof RpcGameClient>;
+  readonly highScoreRpc?: RpcClientFake<typeof RpcHighScoreClient>;
   // Values already in the KVS before the first atom read, so a scenario can start
   // from a returning user's persisted run/settings; a synchronous store hydrates
   // during that first read, exactly like `localStorage` in the browser
@@ -91,37 +96,39 @@ interface TestGameRuntimeOptions {
 }
 
 // Builds one isolated game instance per test file on the real composition root:
-// the main layer is rebuilt with fake RPC clients for every feature, the silent
-// telemetry tracker, a fresh registry, and an in-memory KVS. The `ManagedRuntime`
-// shares the atom runtime's memo map, so command effects run against exactly the
-// services and registry the machine actors use. The raw KVS map is returned so a
-// scenario can seed or inspect persisted values
+// the main layer is rebuilt with fake RPC clients for every feature, the real
+// telemetry tracker, a fresh atom registry and metric registry, and an in-memory
+// KVS. The `ManagedRuntime` shares the atom runtime's memo map, so command
+// effects run against exactly the services and registry the machine actors use.
+// The raw KVS map is returned so a scenario can seed or inspect persisted values
 export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
   const registry = AtomRegistry.make();
   const values = new Map<string, string>(options.persisted);
   const store = makeMemoryKeyValueStore(values);
 
-  const layer = makeMainLayer({
-    gameRpc: RpcGameClient.layerFake({
-      fetchSolutions: () => Effect.succeedNone,
-      fetchDictionary: () => Effect.succeedNone,
-      fetchKeypad: () => Effect.succeedNone,
-      fetchRiddle: () => Effect.succeedNone,
-      fetchDefinition: () => Effect.succeedNone,
-      fetchRiddleAudio: () => Effect.succeedNone,
-      fetchWordDefinitionAudio: () => Effect.succeedNone,
-      ...options.gameRpc,
+  const layer = Layer.mergeAll(
+    makeMainLayer({
+      gameRpc: layerFake(RpcGameClient, {
+        fetchSolutions: () => Effect.succeedNone,
+        fetchDictionary: () => Effect.succeedNone,
+        fetchKeypad: () => Effect.succeedNone,
+        fetchRiddle: () => Effect.succeedNone,
+        fetchDefinition: () => Effect.succeedNone,
+        fetchRiddleAudio: () => Effect.succeedNone,
+        fetchWordDefinitionAudio: () => Effect.succeedNone,
+        ...options.gameRpc,
+      }),
+      highScoreRpc: layerFake(RpcHighScoreClient, { ...options.highScoreRpc }),
+      overdriveHacksRpc: layerFake(RpcOverdriveHacksClient, {}),
+      telemetryRpc: layerFake(RpcTelemetryClient, {}),
+      atomRegistry: Layer.succeed(AtomRegistry.AtomRegistry, registry),
+      keyValueStore: Layer.succeed(KeyValueStore.KeyValueStore, store),
     }),
-    highScoreRpc: RpcHighScoreClient.layerFake({ ...options.highScoreRpc }),
-    overdriveHacksRpc: RpcOverdriveHacksClient.layerFake({}),
-    telemetryRpc: RpcTelemetryClient.layerFake({}),
-    telemetryTracker: TelemetryTracker.layer,
-    atomRegistry: Layer.succeed(AtomRegistry.AtomRegistry, registry),
-    keyValueStore: Layer.succeed(KeyValueStore.KeyValueStore, store),
-  });
+    freshMetricRegistry
+  );
 
   const { RuntimeAtom, RuntimeClient } = makeRuntime(layer);
-  // Tests never exercise telemetry, so a static session id is enough. The word
+  // Tests don't assert on telemetry, so a static session id is enough. The word
   // challenge runs with shrunken reveal/reject windows: the assertions only care
   // about the resulting state, not the animation timing, and the real 1.5s/4s
   // windows would add ~11s to the run-lifecycle scenario alone

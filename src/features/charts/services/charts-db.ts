@@ -93,7 +93,4 @@ export class ChartsDB extends Context.Service<ChartsDB>()("ChartsDB", {
 
   // Same `make` with the SQL client left open, so a test that forgets a fake fails to compile
   static readonly layerWithoutDependencies = Layer.effect(this, this.make);
-
-  // Test-only: answers chart calls from the supplied fixtures; an omitted query fails loudly instead of returning empty data
-  static readonly layerTest = (fixtures: Partial<ChartsDB["Service"]>) => Layer.mock(ChartsDB, fixtures);
 }

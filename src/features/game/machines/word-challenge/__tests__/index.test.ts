@@ -7,13 +7,14 @@ import { sendAndAwait } from "@xstate/effect/test";
 import { makeWordChallengeMachine } from "@/features/game/machines/word-challenge";
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
+import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
 
 // types
 import type { EventFromLogic } from "xstate";
 import type { RunSession } from "@/features/game/machines/run-session/models";
 import type { makeRunSessionMachine } from "@/features/game/machines/run-session";
 
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
+const testLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
 
 const runSessionEvents: Array<EventFromLogic<ReturnType<typeof makeRunSessionMachine>>> = [];
 

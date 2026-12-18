@@ -6,17 +6,18 @@ import { createEffectActor, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
-import { RpcHighScore } from "@/features/high-score/rpc/requests";
+import { layerFake } from "@/domain/__tests__/rpc-client-fake";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
+import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
 
 // types
 import type { HighScoreEntry } from "@/features/high-score/domain/models";
 import type { HighScoreToast } from "@/features/high-score/machines/high-score";
 
-// The qualification and submission actors do real RPC work; injecting the
-// protocol-faithful RPC test client (Step 5a) exercises the machine -> actor ->
-// RPC path rather than a hand-rolled fake. The toast sink is injected too, so the
-// outcome actions run for real and the test observes the copy they show
+// The qualification and submission actors do real RPC work; injecting a content
+// fake client keeps the machine -> actor -> RPC call path without a network. The
+// toast sink is injected too, so the outcome actions run for real and the test
+// observes the copy they show
 const toasts: HighScoreToast[] = [];
 
 const machine = makeHighScoreMachine({
@@ -29,19 +30,17 @@ const machine = makeHighScoreMachine({
 
 // The actions are a typed `ActionImplementations` record, so the machine's
 // requirements include the AtomRegistry and TelemetryTracker even though the
-// asserted success/qualification actions use neither; a throwaway registry and
-// the no-op tracker satisfy the type and let the real actions run
+// asserted success/qualification actions use neither; a throwaway registry, the
+// real tracker, and a fresh metric registry satisfy the type and keep each test
+// isolated
 const makeClientLayer = (top10: Effect.Effect<ReadonlyArray<HighScoreEntry>>, addNew: Effect.Effect<Option.Option<number>>) =>
   Layer.mergeAll(
-    RpcHighScoreClient.layerTest.pipe(
-      Layer.provide(
-        RpcHighScore.toLayer({
-          top10HighScores: () => top10,
-          addNewHighScore: () => addNew,
-        })
-      )
-    ),
+    layerFake(RpcHighScoreClient, {
+      top10HighScores: () => top10,
+      addNewHighScore: () => addNew,
+    }),
     TelemetryTracker.layer,
+    freshMetricRegistry,
     Layer.succeed(AtomRegistry.AtomRegistry, AtomRegistry.make())
   );
 
