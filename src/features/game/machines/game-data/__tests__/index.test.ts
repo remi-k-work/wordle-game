@@ -69,7 +69,7 @@ const pickFailsOnce = () => {
   });
 };
 
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layerTest);
+const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
 
 const machine = makeGameDataMachine(deps).provide({
   actors: { onLoadingActor: loadOk, selectSecretWordActor: pickWord },

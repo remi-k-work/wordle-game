@@ -16,9 +16,6 @@ import { VOICES_PL } from "@/domain/constants";
 const decodeSpeechRequest = Schema.decodeEffect(SpeechRequest);
 const isOpenRouterError = Schema.is(OpenRouterError);
 
-// The fixed bytes `OpenRouter.layerTest` returns (an MP3 "ID3" tag header), so a test can assert the exact audio
-export const TEST_SPEECH_AUDIO = Uint8Array.from([0x49, 0x44, 0x33, 0x03]);
-
 // Surface the upstream status + body (e.g. rate-limit details) instead of burying them in `cause`
 const toOpenRouterError = (clientError: HttpClientError.HttpClientError): Effect.Effect<never, OpenRouterError> =>
   Option.fromUndefinedOr(clientError.response).pipe(
@@ -79,14 +76,6 @@ export class OpenRouter extends Context.Service<OpenRouter>()("OpenRouter", {
 
   // Same `make` with the HTTP client left open, so a test that forgets a fake fails to compile
   static readonly layerWithoutDependencies = Layer.effect(this, this.make);
-
-  // Test-only: fixed audio and no generation id, so handler and graph tests never touch the network
-  static readonly layerTest = Layer.succeed(
-    OpenRouter,
-    OpenRouter.of({
-      generateSpeech: () => Effect.succeed({ audioData: TEST_SPEECH_AUDIO, generationId: Option.none() }),
-    })
-  );
 }
 
 // Shared TTS-audio RPC handler: pick a Polish voice for Pl, OpenRouter's default for En, and degrade failures to Option.none()

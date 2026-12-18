@@ -15,7 +15,4 @@ export class TelemetryHub extends Context.Service<TelemetryHub>()("TelemetryHub"
 }) {
   // Production: `make` as-is — its construction has no dependencies to provide
   static readonly layer = Layer.effect(this, this.make);
-
-  // Test-only: an unbounded PubSub with the same fan-out but no scope-bound shutdown
-  static readonly layerTest = Layer.effect(TelemetryHub, PubSub.unbounded<Tracer.Span>().pipe(Effect.map((spanPubSub) => TelemetryHub.of({ spanPubSub }))));
 }

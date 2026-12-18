@@ -26,7 +26,7 @@ const recordingCommands: GameCommandsShape = {
   publishGameData: () => Effect.void,
 };
 
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layerTest);
+const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
 
 const machine = makeGameSettingsMachine({ commands: () => recordingCommands });
 

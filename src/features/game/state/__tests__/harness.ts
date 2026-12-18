@@ -115,7 +115,7 @@ export const makeTestRuntime = (options: TestGameRuntimeOptions = {}) => {
     highScoreRpc: RpcHighScoreClient.layerFake({ ...options.highScoreRpc }),
     overdriveHacksRpc: RpcOverdriveHacksClient.layerFake({}),
     telemetryRpc: RpcTelemetryClient.layerFake({}),
-    telemetryTracker: TelemetryTracker.layerTest,
+    telemetryTracker: TelemetryTracker.layer,
     atomRegistry: Layer.succeed(AtomRegistry.AtomRegistry, registry),
     keyValueStore: Layer.succeed(KeyValueStore.KeyValueStore, store),
   });

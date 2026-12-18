@@ -1,6 +1,6 @@
 // services, features, and other libraries
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
@@ -26,7 +26,7 @@ const wordChallengeEvents: Array<EventFromLogic<ReturnType<typeof makeWordChalle
 const runSessionEvents: Array<EventFromLogic<ReturnType<typeof makeRunSessionMachine>>> = [];
 const modalEvents: Array<EventFromLogic<typeof modalMachine>> = [];
 
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layerTest);
+const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
 
 const hang = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.never);
 
@@ -134,7 +134,7 @@ describe("overdriveHacksMachine", () => {
       runSessionEvents.length = 0;
       const empMachine = baseMachine.provide({
         actors: {
-          applyEmpHackActor: createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.succeed(Option.some(["Z", "X"]))),
+          applyEmpHackActor: createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.succeedSome(["Z", "X"])),
           applySonarHackActor: hang,
           applyOverrideHackActor: hang,
           fetchOverrideAudioActor: hang,
@@ -159,8 +159,8 @@ describe("overdriveHacksMachine", () => {
         actors: {
           applyEmpHackActor: hang,
           applySonarHackActor: hang,
-          applyOverrideHackActor: createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.succeed(Option.some("clue"))),
-          fetchOverrideAudioActor: createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.succeed(Option.none())),
+          applyOverrideHackActor: createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.succeedSome("clue")),
+          fetchOverrideAudioActor: createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.succeedNone),
         },
       });
       const okActor = yield* createEffectActor(overrideOkMachine);

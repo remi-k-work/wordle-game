@@ -147,22 +147,4 @@ describe("TelemetryTracker", () => {
       })
     )
   );
-
-  it.effect("layerTest is a silent no-op", () =>
-    withHarness(TelemetryTracker.layerTest, (spans) =>
-      Effect.gen(function* () {
-        const tracker = yield* TelemetryTracker;
-
-        yield* tracker.trackStartedNewRun(attributes);
-        yield* tracker.trackForfeitedRun(attributes, runSession, wordChallenge);
-        yield* tracker.trackValidGuessSubmitted(attributes, wordChallenge);
-        yield* tracker.trackInvalidGuessSubmitted(attributes);
-        yield* tracker.trackWordWon(attributes, runSession, wordChallenge);
-        yield* tracker.trackWordLost(attributes, runSession, wordChallenge);
-
-        expect(yield* Metric.snapshot).toHaveLength(0);
-        expect(spans).toHaveLength(0);
-      })
-    )
-  );
 });

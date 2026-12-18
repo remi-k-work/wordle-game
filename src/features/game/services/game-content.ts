@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { Context, Effect, HashSet, Layer, Option, Record, Schema } from "effect";
+import { Context, Effect, HashSet, Layer, Record, Schema } from "effect";
 import { Keypad, TheSecretWord } from "@/features/game/domain/models";
 import { matchLanguage } from "@/features/game/domain/helpers";
 
@@ -52,17 +52,4 @@ export class GameContent extends Context.Service<GameContent>()("GameContent", {
 }) {
   // Production: `make` as-is — its construction has no dependencies to provide
   static readonly layer = Layer.effect(this, this.make);
-
-  // Test-only: empty assets unless a fixture overrides a method, so server tests never load the real dictionaries
-  static readonly layerTest = (fixtures: Partial<GameContent["Service"]> = {}) =>
-    Layer.succeed(
-      GameContent,
-      GameContent.of({
-        solutions: () => [],
-        dictionary: () => HashSet.empty(),
-        keypad: () => [],
-        definition: () => Option.none(),
-        ...fixtures,
-      })
-    );
 }

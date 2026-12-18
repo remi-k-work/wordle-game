@@ -12,7 +12,7 @@ import type { EffectSourceArgs } from "@xstate/effect";
 
 // The confirm callback is supplied by the caller; these tests use a hanging
 // actor only where the mid-flight `submitting` state matters.
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layerTest);
+const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
 
 const ran: string[] = [];
 

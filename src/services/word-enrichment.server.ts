@@ -54,15 +54,4 @@ export class WordEnrichment extends Context.Service<WordEnrichment>()("WordEnric
 
   // Same `make` with the clients left open, so a test that forgets a fake fails to compile — `Layer<WordEnrichment, never, OpenAiClient | OpenRouterClient>`
   static readonly layerWithoutDependencies = Layer.effect(this, this.make);
-
-  // Test-only: fixed values, so handler tests never touch the network, providers, or API keys
-  static readonly layerTest = (fixtures: Partial<WordEnrichment["Service"]> = {}) =>
-    Layer.succeed(
-      WordEnrichment,
-      WordEnrichment.of({
-        riddle: () => Effect.succeedSome("A test riddle."),
-        override: () => Effect.succeedSome("A test override."),
-        ...fixtures,
-      })
-    );
 }

@@ -41,7 +41,7 @@ const makeClientLayer = (top10: Effect.Effect<ReadonlyArray<HighScoreEntry>>, ad
         })
       )
     ),
-    TelemetryTracker.layerTest,
+    TelemetryTracker.layer,
     Layer.succeed(AtomRegistry.AtomRegistry, AtomRegistry.make())
   );
 

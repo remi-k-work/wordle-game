@@ -16,7 +16,7 @@ import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { RunResult } from "@/features/game/machines/run-session/models";
 import type { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
 
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layerTest);
+const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
 
 const makeTestMachine = () => {
   const commandCalls: string[] = [];

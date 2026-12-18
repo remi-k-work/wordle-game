@@ -3,8 +3,6 @@ import { describe, expect, it } from "@effect/vitest";
 import { Context, Effect, Exit, Layer, PubSub, Scope, Tracer } from "effect";
 import { TelemetryHub } from "@/features/telemetry/services/telemetry-hub";
 
-// The hub's PubSub stores `Tracer.Span`s, not arbitrary values, so a test needs a
-// real span to publish: a throwaway tracer that records the spans Effect creates.
 const makeCaptureTracer = (spans: Array<Tracer.Span>) =>
   Tracer.make({
     span: (options) => {
@@ -14,7 +12,6 @@ const makeCaptureTracer = (spans: Array<Tracer.Span>) =>
     },
   });
 
-// The test layer and the real construction share one PubSub contract, so the fan-out assertion is shared too
 const fansOutPublishedSpan = (spanName: string) =>
   Effect.gen(function* () {
     const { spanPubSub } = yield* TelemetryHub;
@@ -33,12 +30,6 @@ const fansOutPublishedSpan = (spanName: string) =>
     expect(yield* PubSub.take(first)).toBe(span);
     expect(yield* PubSub.take(second)).toBe(span);
   });
-
-describe("TelemetryHub.layerTest", () => {
-  it.effect("fans a published span out to every subscriber", () =>
-    fansOutPublishedSpan("telemetry-hub-test-span").pipe(Effect.provide(TelemetryHub.layerTest))
-  );
-});
 
 // The real `make`, built through `layer` exactly as production does
 describe("TelemetryHub.layer", () => {

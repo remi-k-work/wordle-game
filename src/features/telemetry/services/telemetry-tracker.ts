@@ -140,28 +140,8 @@ const trackWordLost = Effect.fnUntraced(function* (attributes: TelemetryAttribut
 
 // Single surface for every telemetry event; the caller passes the current session attributes, so the layer has no state dependency and stays pure
 export class TelemetryTracker extends Context.Service<TelemetryTracker>()("TelemetryTracker", {
-  make: Effect.succeed({
-    trackStartedNewRun,
-    trackForfeitedRun,
-    trackValidGuessSubmitted,
-    trackInvalidGuessSubmitted,
-    trackWordWon,
-    trackWordLost,
-  } as const),
+  make: Effect.succeed({ trackStartedNewRun, trackForfeitedRun, trackValidGuessSubmitted, trackInvalidGuessSubmitted, trackWordWon, trackWordLost } as const),
 }) {
   // Production: `make` as-is — its construction has no dependencies to provide
   static readonly layer = Layer.effect(this, this.make);
-
-  // Test-only: every method is a no-op, so tests provide the tracker without recording metrics or emitting spans
-  static readonly layerTest = Layer.succeed(
-    TelemetryTracker,
-    TelemetryTracker.of({
-      trackStartedNewRun: () => Effect.void,
-      trackForfeitedRun: () => Effect.void,
-      trackValidGuessSubmitted: () => Effect.void,
-      trackInvalidGuessSubmitted: () => Effect.void,
-      trackWordWon: () => Effect.void,
-      trackWordLost: () => Effect.void,
-    })
-  );
 }

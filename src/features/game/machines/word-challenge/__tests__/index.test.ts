@@ -13,7 +13,7 @@ import type { EventFromLogic } from "xstate";
 import type { RunSession } from "@/features/game/machines/run-session/models";
 import type { makeRunSessionMachine } from "@/features/game/machines/run-session";
 
-const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layerTest);
+const testLayer = Layer.merge(AtomRegistry.layer, TelemetryTracker.layer);
 
 const runSessionEvents: Array<EventFromLogic<ReturnType<typeof makeRunSessionMachine>>> = [];
 
