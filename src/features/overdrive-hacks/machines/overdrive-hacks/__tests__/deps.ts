@@ -14,8 +14,8 @@ import type { makeWordChallengeMachine } from "@/features/game/machines/word-cha
 import type { makeRunSessionMachine } from "@/features/game/machines/run-session";
 import type { modalMachine } from "@/machines/modal";
 
-// Per-test dependencies for OverdriveHacks tests, with fresh recording sinks for
-// all three peer seams.
+// Per-test dependencies for OverdriveHacks tests, seeded with valid puzzle
+// defaults and fresh recording sinks for all three peer seams.
 export const makeOverdriveHacksDeps = () => {
   const wordChallengeSink = makeEventSink<EventFromLogic<ReturnType<typeof makeWordChallengeMachine>>>();
   const runSessionSink = makeEventSink<EventFromLogic<ReturnType<typeof makeRunSessionMachine>>>();
@@ -25,9 +25,9 @@ export const makeOverdriveHacksDeps = () => {
     wordChallengeSend: wordChallengeSink.atom,
     runSessionSend: runSessionSink.atom,
     modalSend: modalSink.atom,
-    theSecretWord: Atom.make<WordChallenge["theSecretWord"]>(Option.none()),
-    wordleGuesses: Atom.make<WordChallenge["wordleGuesses"]>([]),
-    keypad: Atom.make<GameData["keypad"]>(Option.none()),
+    theSecretWord: Atom.make<WordChallenge["theSecretWord"]>(Option.some("APPLE")),
+    wordleGuesses: Atom.make<WordChallenge["wordleGuesses"]>(["AUDIO"]),
+    keypad: Atom.make<GameData["keypad"]>(Option.some(["A", "E", "P", "L", "X", "Y", "Z"])),
     theRiddle: Atom.make<WordMeta["theRiddle"]>(Option.none()),
     wordDefinition: Atom.make<WordMeta["wordDefinition"]>(Option.none()),
     settingsSolutionsLanguage: Atom.make<SolutionsLanguage>("En"),
