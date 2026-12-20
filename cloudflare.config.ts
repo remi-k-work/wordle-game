@@ -25,8 +25,6 @@ export default defineConfig({
     env: {
       CLOUDFLARE_ACCOUNT_ID: bindings.secret(),
       CLOUDFLARE_WORKERS_AI_API_TOKEN: bindings.secret(),
-      FISH_AUDIO_API_KEY: bindings.secret(),
-      GOOGLE_GENERATIVE_AI_API_KEY: bindings.secret(),
       OPENROUTER_API_KEY: bindings.secret(),
 
       HYPERDRIVE: bindings.hyperdrive({
