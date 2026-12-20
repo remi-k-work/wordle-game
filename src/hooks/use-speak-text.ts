@@ -52,7 +52,8 @@ export function useSpeakText() {
 
     const utterance = new SpeechSynthesisUtterance(trimmed);
 
-    // Find the specific voice object using Kimi's safer fallback chain
+    // Find the voice through a fallback chain, most specific first: the stored
+    // name, the language default, any voice in the language, then any voice at all
     const targetLangPrefix = matchLanguage(solutionsLanguage, "en", "pl");
     const matchingLangs = Array.filter(voices, (voice) => voice.lang.toLowerCase().startsWith(targetLangPrefix));
 
