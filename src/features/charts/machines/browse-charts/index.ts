@@ -6,7 +6,7 @@ import { INITIAL_BROWSE_CHARTS } from "./constants";
 
 export const browseChartsMachine = setup.createMachine({
   id: "browseCharts",
-  context: INITIAL_BROWSE_CHARTS,
+  context: INITIAL_BROWSE_CHARTS(),
   initial: "idle",
 
   on: {

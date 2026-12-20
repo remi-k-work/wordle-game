@@ -10,4 +10,4 @@ const decodeBrowseChartsOption = Schema.decodeUnknownOption(BrowseCharts);
 
 // Decodes the raw URL query (as parsed by use-url-scribe) into BrowseCharts
 export const decodeBrowseCharts = (searchEntries: Readonly<Record<string, string>>) =>
-  Option.getOrElse(decodeBrowseChartsOption(searchEntries), () => INITIAL_BROWSE_CHARTS);
+  Option.getOrElse(decodeBrowseChartsOption(searchEntries), () => INITIAL_BROWSE_CHARTS());
