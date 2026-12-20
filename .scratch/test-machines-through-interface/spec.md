@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 # Test Feature Machines Through Their Real Interface
 

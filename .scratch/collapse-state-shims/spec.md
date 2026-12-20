@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 # Collapse State Re-export Shims & Trivial Factories
 
