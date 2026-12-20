@@ -59,7 +59,7 @@ export const cumulativeToDistribution = <T extends { personal: number; global: n
 // Takes `unknown` so generic bucket reads (`Row[BucketKey<Row>]`, not provably
 // `number | null` to the compiler) pass without a cast; any non-number resolves
 // to Infinity, which for a NULL bucket is exactly the intent
-export const nullToInfinity = (value: unknown) => (Predicate.isNumber(value) ? value : Infinity);
+const nullToInfinity = (value: unknown) => (Predicate.isNumber(value) ? value : Infinity);
 
 /**
  * Resolves an open-ended distribution's trailing NULL bucket to `Infinity` ("20+

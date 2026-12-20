@@ -11,11 +11,11 @@ import type { AnyActorLogic, EventFromLogic, SnapshotFrom } from "xstate";
 import type { EffectActor, EffectActorOptions, EffectSourceArgs, RequirementsFrom } from "@xstate/effect";
 import type { Scope } from "effect";
 
-export const machineTestLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
+const machineTestLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
 
 export const hangLogic = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.never);
 
-export interface EventSink<E> {
+interface EventSink<E> {
   readonly atom: Atom.Writable<undefined, E>;
   readonly events: E[];
 }

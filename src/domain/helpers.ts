@@ -13,7 +13,7 @@ export const isRealFailure = <E>(cause: Cause.Cause<E>) => !Cause.hasInterruptsO
 // The shared recovery policy for non-critical Effect work: every real failure is
 // logged and degraded in one step (the recovery effect cannot fail, so sequencing
 // log-then-recover with `andThen` is safe); pure interrupts fall through to `orDie`
-export const degradeCause = <A, B, E, R>(effect: Effect.Effect<A, E, R>, recovery: Effect.Effect<B, never, never>) =>
+const degradeCause = <A, B, E, R>(effect: Effect.Effect<A, E, R>, recovery: Effect.Effect<B, never, never>) =>
   effect.pipe(
     Effect.catchCauseIf(isRealFailure, (cause) => Effect.andThen(Effect.logError(Cause.pretty(cause)), recovery)),
     Effect.orDie

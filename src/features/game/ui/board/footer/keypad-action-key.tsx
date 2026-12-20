@@ -10,7 +10,7 @@ import { BackspaceIcon, PaperAirplaneIcon } from "@heroicons/react/24/outline";
 // types
 import type { ComponentType } from "react";
 
-export type KeypadAction = "BACKSPACE" | "ENTER";
+type KeypadAction = "BACKSPACE" | "ENTER";
 
 // The same two action keys are rendered in two positions: beside the pool on
 // wide screens and inside the pool on narrow ones, so exactly one set is visible

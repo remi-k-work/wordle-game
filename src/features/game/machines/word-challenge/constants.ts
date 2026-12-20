@@ -27,7 +27,7 @@ export const EMPTY_DICTIONARY = HashSet.empty<string>();
 // The two animation windows the machine waits out, in milliseconds. The factory
 // takes them as an optional override so a test can shrink the wait instead of
 // sleeping through the real reveal/reject durations; production uses these values
-export type WordChallengeDelays = {
+type WordChallengeDelays = {
   readonly revealDuration: number;
   readonly rejectedDuration: number;
 };

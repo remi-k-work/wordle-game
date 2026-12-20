@@ -8,7 +8,7 @@ import { riddleGenerationOptions } from "@/features/game/domain/riddle";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { WordMeta } from "@/features/game/machines/word-meta/models";
 
-export type GeneratedRiddle = {
+type GeneratedRiddle = {
   readonly modelName: string;
   readonly riddle: string;
 };

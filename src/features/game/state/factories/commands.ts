@@ -14,7 +14,7 @@ import type { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machi
 
 // The instance's send atoms, one per machine the protocol fans out to. The read
 // type is `unknown` because the commands only ever write events.
-export interface GameCommandsDeps {
+interface GameCommandsDeps {
   readonly modalSend: Atom.Writable<unknown, EventFromLogic<typeof modalMachine>>;
   readonly gameDataSend: Atom.Writable<unknown, EventFromLogic<ReturnType<typeof makeGameDataMachine>>>;
   readonly wordChallengeSend: Atom.Writable<unknown, EventFromLogic<ReturnType<typeof makeWordChallengeMachine>>>;

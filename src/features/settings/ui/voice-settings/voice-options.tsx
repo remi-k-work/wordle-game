@@ -8,7 +8,7 @@ import { Select } from "@base-ui/react/select";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "@heroicons/react/24/outline";
 
 // types
-export interface VoiceOption {
+interface VoiceOption {
   label: string;
   value: string;
 }

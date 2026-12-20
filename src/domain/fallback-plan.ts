@@ -11,7 +11,7 @@ export const CLOUDFLARE_AI_MODELS = [
   { id: "@cf/openai/gpt-oss-120b", config: { strictJsonSchema: true, reasoning_effort: "low" } },
 ] as const;
 
-export const OPENROUTER_AI_MODELS = [
+const OPENROUTER_AI_MODELS = [
   { id: "google/gemma-4-26b-a4b-it", config: { strictJsonSchema: true, reasoning_effort: "none" } },
   { id: "google/gemma-4-31b-it", config: { strictJsonSchema: true, reasoning_effort: "none" } },
   { id: "openrouter/free", config: { strictJsonSchema: true, reasoning_effort: "low" } },
@@ -30,7 +30,7 @@ export const makeFallbackPlan = ExecutionPlan.make(
 const OpenRouterClientLayer = OpenRouterClient.layerConfig({ apiKey: Config.Redacted("OPENROUTER_API_KEY") }).pipe(Layer.provide(FetchHttpClient.layer));
 
 // Cloudflare Workers AI client, backed by its OpenAI-compatible endpoint; the compat client appends /chat/completions to this base URL
-export const CloudflareClientLayer = OpenAiClient.layerConfig({
+const CloudflareClientLayer = OpenAiClient.layerConfig({
   apiKey: Config.Redacted("CLOUDFLARE_WORKERS_AI_API_TOKEN"),
   apiUrl: Config.String("CLOUDFLARE_ACCOUNT_ID").pipe(Config.map((accountId) => `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1`)),
 }).pipe(Layer.provide(FetchHttpClient.layer));

@@ -11,7 +11,7 @@ import type { TelemetryAttributes } from "@/features/telemetry/services/telemetr
 // atoms on every run, so the attributes are current at the moment of tracking
 type TelemetryAttributesEffect = Effect.Effect<TelemetryAttributes, never, AtomRegistry.AtomRegistry>;
 
-export interface TelemetryAttributesDeps {
+interface TelemetryAttributesDeps {
   readonly sessionId: Atom.Atom<string>;
   readonly solutionsLanguage: Atom.Atom<SolutionsLanguage>;
 }

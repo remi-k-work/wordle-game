@@ -38,7 +38,7 @@ export function ThemeChanger() {
   );
 }
 
-export function ThemeChangerSkeleton() {
+function ThemeChangerSkeleton() {
   const gt = useGT();
 
   return (

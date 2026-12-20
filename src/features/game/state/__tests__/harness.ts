@@ -45,7 +45,7 @@ const makeMemoryKeyValueStore = (values: Map<string, string> = new Map()) =>
 // the value can already be new while the subscriber has not run yet. Wait on the
 // subscription instead of polling: the predicate resolves a `Deferred`, and the
 // timeout only turns a stuck state into a readable failure
-export const waitForAtom = <A>(
+const waitForAtom = <A>(
   registry: AtomRegistry.AtomRegistry,
   atom: Atom.Atom<A>,
   predicate: (value: A) => boolean,

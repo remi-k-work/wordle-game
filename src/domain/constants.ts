@@ -25,9 +25,7 @@ export const IS_WORKERD = typeof navigator !== "undefined" && navigator.userAgen
 // on SyncScheduler in domain/helpers.server.ts); the sync scheduler dispatches
 // via microtasks, which are not request-owned
 //
-// Shared single source of truth so the per-request RPC handler
-// (domain/helpers.server.ts) and the server ManagedRuntime (lib/runtime.server.ts)
-// stay in sync instead of drifting apart
+// Defined once and consumed by the per-request RPC handler (domain/helpers.server.ts)
 export const SYNC_SCHEDULER_LAYER = Layer.succeed(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync"));
 
 export const RPC_GAME_PATH = "/api/rpc/game";

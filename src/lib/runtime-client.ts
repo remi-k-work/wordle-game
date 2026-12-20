@@ -18,7 +18,7 @@ import { sharedAtomRegistry } from "@/ui/atom-registry-provider";
 // and stay fixed. Each override is typed as the production layer it replaces, so
 // a fake must provide the same service shape. The atom registry and KVS default
 // to the browser singletons; tests substitute an isolated pair.
-export interface MainLayerOverrides {
+interface MainLayerOverrides {
   readonly gameRpc?: typeof RpcGameClient.layer;
   readonly highScoreRpc?: typeof RpcHighScoreClient.layer;
   readonly overdriveHacksRpc?: typeof RpcOverdriveHacksClient.layer;
@@ -57,7 +57,7 @@ export const makeMainLayer = (overrides: MainLayerOverrides = {}) =>
 
 // The telemetry-bootstrap runtime additionally runs the telemetry worker so the
 // app can start collecting metrics
-export const makeTelemetryStarterLayer = (overrides: Pick<MainLayerOverrides, "telemetryRpc"> = {}) =>
+const makeTelemetryStarterLayer = (overrides: Pick<MainLayerOverrides, "telemetryRpc"> = {}) =>
   Layer.mergeAll(LoggerLayer, TelemetryWorkerLayer, AtomReadyLayer).pipe(
     Layer.provideMerge(telemetryReadyLayer(overrides.telemetryRpc ?? RpcTelemetryClient.layer))
   );

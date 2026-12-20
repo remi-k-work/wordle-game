@@ -4,7 +4,7 @@ import { Effect } from "effect";
 // types
 import type { GameCommandsShape } from "@/features/game/machines/protocol";
 
-export interface CommandsStub {
+interface CommandsStub {
   readonly commands: GameCommandsShape;
   readonly calls: string[];
 }

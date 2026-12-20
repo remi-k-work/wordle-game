@@ -18,8 +18,7 @@ import { IS_WORKERD, SYNC_SCHEDULER_LAYER } from "@/domain/constants";
 // created". The sync scheduler dispatches via microtasks, which are not
 // request-owned. (See Scheduler.MixedScheduler and the Workers recipe on
 // HttpRouter.toWebHandler; the per-request runtime below is the primary fix.)
-// SYNC_SCHEDULER_LAYER is defined once in @/domain/constants and shared with
-// lib/runtime.server.ts so both stay in sync
+// SYNC_SCHEDULER_LAYER is defined once in @/domain/constants
 
 // Builds the web handler for an RPC group's HTTP route. disableFatalDefects serializes defects
 // as an Exit instead of closing the connection; disableTracing is deliberate (no tracer configured)
@@ -86,7 +85,7 @@ export const AiSwitchLayer = Layer.effect(AiSwitch, readAiSwitch);
 // Runs the AI-backed generation unless the AI switch is off, in which case the
 // cheap fallback is served instead (avoids rate limits and token usage)
 // Combinator-based (no Effect.gen wrapper) per Effect conventions for reusable functions
-export const withAiEnabled = <A, E, R>(generate: Effect.Effect<A, E, R>, fallback: Effect.Effect<A, E, R>) =>
+const withAiEnabled = <A, E, R>(generate: Effect.Effect<A, E, R>, fallback: Effect.Effect<A, E, R>) =>
   Effect.flatMap(AiSwitch, (aiSwitch) => (aiSwitch === "off" ? fallback : generate));
 
 // Runs the AI-backed generation unless the AI switch is off, in which case the

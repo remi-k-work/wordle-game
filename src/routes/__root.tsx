@@ -43,7 +43,7 @@ const KEYWORDS = [
 
 // Site-wide tags only; meta dedupes by name/property keeping the leaf value, so
 // routes that declare their own title (e.g. /high-score) override the one here
-export const ROOT_HEAD = {
+const ROOT_HEAD = {
   meta: [
     { charSet: "utf-8" },
     { name: "viewport", content: "width=device-width, initial-scale=1" },
