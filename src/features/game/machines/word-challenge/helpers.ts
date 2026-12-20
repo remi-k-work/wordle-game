@@ -20,10 +20,10 @@ export const startNewPuzzleContext = (dictionary: WordChallenge["dictionary"], t
   theSecretWord: Option.some(theSecretWord),
 });
 
-// Append a letter (never past full length); lazily start the clock on the first letter
-export const addLetterContext = (context: WordChallenge, pressedKey: string): WordChallenge => ({
+// Append an already-normalized letter (never past full length); lazily start the clock on the first letter
+export const addLetterContext = (context: WordChallenge, letter: string): WordChallenge => ({
   ...context,
-  currentGuessWord: context.currentGuessWord.length < WORD_LENGTH ? context.currentGuessWord + pressedKey.toUpperCase() : context.currentGuessWord,
+  currentGuessWord: context.currentGuessWord.length < WORD_LENGTH ? context.currentGuessWord + letter : context.currentGuessWord,
   startTime: Option.orElseSome(context.startTime, () => DateTime.nowUnsafe()),
 });
 

@@ -1,6 +1,7 @@
 // services, features, and other libraries
 import { HashSet, Option } from "effect";
 import { assertEvent } from "xstate";
+import { classifyKey } from "@/features/game/domain/validators";
 import { setup } from "./setup";
 import { makeWordChallengeActions } from "./actions";
 import { addLetterContext, calculateScoreContext, removeLetterContext, saveGameDataContext, startNewPuzzleContext, submitGuessContext } from "./helpers";
@@ -61,13 +62,18 @@ export const makeWordChallengeMachine = (deps: WordChallengeDeps) =>
       // User is actively building their current guess
       typing: {
         on: {
-          // The machine now routes the raw keyboard input natively
+          // The machine routes the raw keyboard input natively: one classification
+          // per keystroke, then a dispatch on the normalized key
           keyPressed: (args) => {
-            if (args.guards.isEnterKey(args)) return { target: "validating" };
-            if (args.guards.isBackspaceKey(args)) return { context: removeLetterContext(args.context) };
-            if (args.guards.isValidLetterKey(args)) {
-              assertEvent(args.event, "keyPressed");
-              return { context: addLetterContext(args.context, args.event.pressedKey) };
+            assertEvent(args.event, "keyPressed");
+            const key = classifyKey(args.event.pressedKey);
+
+            if (key.kind === "enter") return { target: "validating" };
+            if (key.kind === "backspace") return { context: removeLetterContext(args.context) };
+
+            // Prevent typing letters already ruled out by genuine guesses or external blocks
+            if (key.kind === "letter" && !HashSet.has(args.context.greyLetters, key.letter) && !HashSet.has(args.context.blockedLetters, key.letter)) {
+              return { context: addLetterContext(args.context, key.letter) };
             }
           },
         },
@@ -88,7 +94,8 @@ export const makeWordChallengeMachine = (deps: WordChallengeDeps) =>
         // Only allow Backspace to manually interrupt the error state
         on: {
           keyPressed: (args) => {
-            if (args.guards.isBackspaceKey(args)) return { target: "typing", context: removeLetterContext(args.context) };
+            assertEvent(args.event, "keyPressed");
+            if (classifyKey(args.event.pressedKey).kind === "backspace") return { target: "typing", context: removeLetterContext(args.context) };
           },
         },
 

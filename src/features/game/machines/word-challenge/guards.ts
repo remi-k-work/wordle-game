@@ -1,7 +1,6 @@
 // services, features, and other libraries
-import { Array, HashSet, Option } from "effect";
-import { assertEvent } from "xstate";
-import { canSubmitGuess, classifyKey } from "@/features/game/domain/validators";
+import { Array, Option } from "effect";
+import { canSubmitGuess } from "@/features/game/domain/validators";
 
 // types
 import type { AfterEvent } from "xstate";
@@ -17,6 +16,9 @@ type Args = GuardArgs<WordChallenge, Events>;
 // Guards reached from an `after` transition also see XState's reserved after-event
 type AfterArgs = GuardArgs<WordChallenge, Events | AfterEvent>;
 
+// The physical-key rules (enter/backspace/letter) are not guards here: the
+// `keyPressed` transitions classify the key once with `classifyKey` and dispatch
+// on the result, so a per-key guard would only re-classify the same key
 export const guards = {
   isValidWord: ({ context }: Args) =>
     canSubmitGuess(
@@ -33,23 +35,4 @@ export const guards = {
 
   // Do we have a loser? When the player runs out of turns, we have a loser
   isGameLost: ({ context }: AfterArgs) => context.currentTurn > MAX_TURNS,
-
-  isEnterKey: ({ event }: Args) => {
-    assertEvent(event, "keyPressed");
-    return classifyKey(event.pressedKey).kind === "enter";
-  },
-
-  isBackspaceKey: ({ event }: Args) => {
-    assertEvent(event, "keyPressed");
-    return classifyKey(event.pressedKey).kind === "backspace";
-  },
-
-  isValidLetterKey: ({ context, event }: Args) => {
-    assertEvent(event, "keyPressed");
-    const key = classifyKey(event.pressedKey);
-    if (key.kind !== "letter") return false;
-
-    // Prevent typing letters already ruled out by genuine guesses or external blocks
-    return !HashSet.has(context.greyLetters, key.letter) && !HashSet.has(context.blockedLetters, key.letter);
-  },
 };
