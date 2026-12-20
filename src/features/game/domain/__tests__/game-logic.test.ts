@@ -1,7 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, DateTime, Duration, HashMap, HashSet, Option } from "effect";
 import { TestClock } from "effect/testing";
-import { calculateScore, computeGreyLetters, computeKeypadState, calculatePotentialScore } from "@/features/game/domain/game-logic";
+import {
+  calculateScore,
+  computeGreyLetters,
+  computeKeypadState,
+  calculatePotentialScore,
+  calculatePotentialScoreFromElapsed,
+} from "@/features/game/domain/game-logic";
 import { formatDuration } from "@/domain/formatters";
 
 describe("gameLogic", () => {
@@ -70,6 +76,33 @@ describe("gameLogic", () => {
         // We are at 20s, add 25s more to reach 45s
         yield* TestClock.adjust(Duration.seconds(25));
         assert.strictEqual(calculatePotentialScore(3, Option.some(start), yield* DateTime.now), 720);
+      })
+    );
+  });
+
+  describe("calculatePotentialScoreFromElapsed", () => {
+    it("applies the base points and speed multiplier for the elapsed duration", () => {
+      // Turn 1 (1000 base): < 30s -> 1.5x = 1500
+      assert.strictEqual(calculatePotentialScoreFromElapsed(1, 20), 1500);
+      // Turn 4 (400 base): < 30s -> 1.5x = 600
+      assert.strictEqual(calculatePotentialScoreFromElapsed(4, 20), 600);
+      // Turn 4 (400 base): < 60s -> 1.2x = 480
+      assert.strictEqual(calculatePotentialScoreFromElapsed(4, 45), 480);
+      // Turn 4 (400 base): < 180s -> 1.0x = 400
+      assert.strictEqual(calculatePotentialScoreFromElapsed(4, 120), 400);
+      // Turn 4 (400 base): >= 180s -> 0.8x = 320
+      assert.strictEqual(calculatePotentialScoreFromElapsed(4, 200), 320);
+    });
+
+    it.effect("agrees with the start-time-resolved projection for the same elapsed duration", () =>
+      Effect.gen(function* () {
+        const start = yield* DateTime.now;
+        yield* TestClock.adjust(Duration.seconds(45));
+        const now = yield* DateTime.now;
+
+        // Both entry points resolve the same duration to the same score (turn 3, 45s -> 600 * 1.2 = 720)
+        assert.strictEqual(calculatePotentialScoreFromElapsed(3, 45), 720);
+        assert.strictEqual(calculatePotentialScore(3, Option.some(start), now), 720);
       })
     );
   });
