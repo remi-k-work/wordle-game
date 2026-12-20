@@ -31,7 +31,7 @@
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs && git config --local core.hooksPath .vite-hooks"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@effect/ai-openai-compat": "^4.2.1",
     "@effect/ai-openrouter": "^4.2.1",
     "@effect/atom-react": "^4.2.1",
@@ -59,8 +59,8 @@
     "xstate": "^6.0.0-beta.13"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.1.1",
-    "@effect/tsgo": "^0.78.0",
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "@effect/tsgo": "^0.79.0",
     "@effect/vitest": "^4.2.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testcontainers/postgresql": "^12.2.3",
@@ -68,20 +68,17 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
-    "cf": "^1.1.0",
+    "cf": "^1.2.0",
     "dotenv": "^18.0.10",
     "gt": "^2.29.2",
     "tailwindcss": "^4",
-    "typescript": "^7.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
-    "vite-plus": "1.11.0",
+    "typescript": "^7.1.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite-plus": "1.11.1",
     "vitest": "5.1.2"
   },
   "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
-    "vitest": "5.1.2",
-    "oxlint": "1.97.0",
-    "@oxlint/plugins": "1.97.0",
-    "tsrs": "7.1.0-rc.3"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vitest": "5.1.2"
   }
 }
