@@ -1,5 +1,6 @@
 // services, features, and other libraries
 import { motion } from "motion/react";
+import { Array } from "effect";
 
 // types
 interface RevealTitleProps {
@@ -29,7 +30,7 @@ const WHITESPACE_RE = /^\s+$/;
 
 // Every title in the app is the page's own `h1` (the page header and the dialog title)
 export function RevealTitle({ className, title, unit = "word" }: RevealTitleProps) {
-  const segments = unit === "char" ? Array.from(title) : title.split(WORD_SPLIT_RE);
+  const segments = unit === "char" ? Array.fromIterable(title) : title.split(WORD_SPLIT_RE);
 
   return (
     <MotionH1 className={className} variants={CONTAINER_VARIANTS} initial="hidden" animate="visible" aria-label={title}>
