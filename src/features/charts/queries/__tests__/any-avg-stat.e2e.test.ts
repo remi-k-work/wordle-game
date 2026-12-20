@@ -24,7 +24,7 @@ const ARS_ROWS: RunSummaryRow[] = [
 ];
 
 // Run_word_event rows: session A's runs both have 2 rwe rows each (so the join
-// join shows the A1 column qualification — A1 added rwe. prefixes after the
+// shows the A1 column qualification — A1 added rwe. prefixes after the
 // global CTE was unqualified). The personal-A rwe rows are 3 + 5 (avg 4); run
 // B1 has a single rwe row of 2 (avg 2, contributes to global only).
 const RWE_ROWS: RunWordEventRow[] = [
@@ -92,7 +92,7 @@ describe("any-avg-stat e2e", () => {
       // B5 / F3 contract check: an unmatched session still gets one row back.
       // personal subquery: no rows for the zero-UUID session -> AVG(NULL) ->
       // COALESCE -> 0. global subquery: filters En rows, finds the En fixture
-      // (RUN_EN, final_score 50) -> AVG(50) = 50. The contract under test is
+      // (EN_RUN, final_score 50) -> AVG(50) = 50. The contract under test is
       // "findOne returns a row without throwing NoSuchElementError", not
       // "(0, 0)" specifically — global-side aggregation depends on what the
       // solutionsLanguage filter matches, which here is the En fixture row.

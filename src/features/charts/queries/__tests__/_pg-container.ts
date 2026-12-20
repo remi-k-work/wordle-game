@@ -18,8 +18,10 @@ class PgContainer extends Context.Service<PgContainer>()("test/PgContainer", {
       Effect.tryPromise({
         try: () => container.stop(),
         catch: (cause) => new ContainerError({ cause }),
-        // A synchronous stop() throw surfaces as a defect, so tapCause logs it too
-      }).pipe(Effect.tapCause(Effect.logError), Effect.orDie)
+      })
+        // tryPromise maps a sync stop() throw or rejection to a typed ContainerError;
+        // tapCause logs it and orDie escalates it, so a cleanup failure is never silent
+        .pipe(Effect.tapCause(Effect.logError), Effect.orDie)
   ).pipe(Effect.map((container) => ({ getConnectionUri: () => container.getConnectionUri() }) as const)),
 }) {
   static layer = Layer.effect(this, this.make);
@@ -36,7 +38,7 @@ class PgContainer extends Context.Service<PgContainer>()("test/PgContainer", {
 export { PgContainer };
 
 // The native pg client rejects multi-statement prepared statements, so split test DDL on plain `;` (fixtures contain no embedded `;`)
-export const runDdlStatements = Effect.fn("runDdlStatements")(function* (ddl: string) {
+export const runDdlStatements = Effect.fnUntraced(function* (ddl: string) {
   const sql = yield* SqlClient.SqlClient;
   const statements = ddl
     .split(";")
