@@ -31,13 +31,7 @@ import { OVERDRIVE_HACK_COST } from "@/features/overdrive-hacks/domain/constants
 
 type GameDataPhase = "loading" | "failure" | "ready";
 
-// Builds one game instance in dependency order: global machines, settings/high
-// score, the run core, the hack store, and finally the derived atoms. Commands
-// are late-bound through a provider because the protocol needs every send atom
-// while the machines that write through it are built first; actions resolve the
-// provider only when an event runs, after construction has finished.
-// `showToast` is the app's toast sink: production passes the shared manager and
-// the harness a no-op, so the machine module never imports the UI runtime.
+// Builds one game instance in dependency order
 export const createGameState = (
   runtime: typeof RuntimeAtom,
   options: {
@@ -58,8 +52,7 @@ export const createGameState = (
   const { snapshot: alertMachineAtom, send: alertMachineSendAtom } = createMachineState(alertMachine, createActorAtoms(runtime, alertMachine));
   const alertIsForfeitRunAtom = alertMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches(ALERT_FORFEIT_RUN_STATE)));
 
-  // Settings gate every run-core read; the toggle fans out through the
-  // late-bound commands
+  // Settings gate every run-core read; the toggle fans out through the late-bound commands
   const gameSettings = makeGameSettingsState(runtime, { commands: commandsProvider });
 
   // High score shows its result through this instance's modal and toast sink

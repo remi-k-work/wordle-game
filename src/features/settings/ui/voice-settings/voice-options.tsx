@@ -14,15 +14,11 @@ interface VoiceOption {
 }
 
 // constants
-// Fully static class strings, hoisted so no render of the option list re-runs them
-// through twMerge (same pattern as VoiceLabel / VoiceTrigger)
 const VOICE_OPTION_CLASSES = cn(
   "grid cursor-default grid-cols-[2rem_1fr] items-center gap-2 py-1.5 pr-4 pl-2.5 outline-hidden select-none",
   "data-highlighted:bg-accent data-selected:font-semibold data-selected:text-text-2"
 );
 
-// Shared chrome for the select scroll arrows: identical structure, only the
-// vertical anchor (top/bottom) and the `data-[side=none]` before-position differ
 const SCROLL_ARROW_COMMON = cn(
   "z-1 flex w-full cursor-default items-center justify-center bg-primary",
   "before:absolute before:left-0 before:h-full before:w-full before:content-['']"
@@ -44,10 +40,7 @@ function ScrollDownArrow() {
   );
 }
 
-// The popup body: the scroll arrows and one option row per available voice, the
-// selected one marked with a check. Extracted from `Voice` so the select reads at
-// a glance as label → trigger → popup, and so the option-row chrome is stated once
-// instead of being rebuilt on each of the rows' renders
+// The popup body: the scroll arrows and one option row per available voice, the selected one marked with a check
 export function VoiceOptions({ voices }: { voices: ReadonlyArray<VoiceOption> }) {
   return (
     <>

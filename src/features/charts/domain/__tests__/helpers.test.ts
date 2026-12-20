@@ -2,13 +2,6 @@ import { assert, describe, it } from "@effect/vitest";
 import { cumulativeToDistribution } from "../helpers";
 
 describe("cumulativeToDistribution", () => {
-  // The SQL queries emit rows in ascending bucket order with a trailing
-  // [null, N] bucket holding the metric total (D1). The helper uses
-  // rows[rows.length-1] as the percentage denominator. This fixture
-  // mirrors line 271 of public_global_pulse_export_2026-07-23_214426.csv:
-  //   "buckets":[[1,3],[2,9],[3,10],[4,11],[5,14],[6,16],[null,16]]
-  // aggregated across a single personal session and the global scope so
-  // the personal + global cumulative columns differ.
   const rows = [
     { turn: 1, personal: 0, global: 3 },
     { turn: 2, personal: 1, global: 9 },
@@ -42,7 +35,6 @@ describe("cumulativeToDistribution", () => {
       globalPct,
     }));
 
-    // global total = 16 (from the trailing row), personal total = 1.
     assert.deepEqual(
       result.map((r) => r.personalPct),
       [0, 100, 0, 0, 0, 0, 0]
@@ -71,15 +63,12 @@ describe("cumulativeToDistribution", () => {
 
     assert.strictEqual(result.length, 6);
     assert.isTrue(result.every((r) => r.turn !== null));
-    // percentages were already computed against the trailing row's totals
     assert.deepEqual(
       result.map((r) => r.globalPct),
       [19, 38, 6, 6, 19, 13]
     );
   });
 
-  // Typed (not a bare `[]`) so the empty-input case below infers the same row
-  // type as the fixture instead of collapsing the generic to `never`
   const emptyRows: ReadonlyArray<{ personal: number; global: number; turn: number | null }> = [];
 
   it("returns an empty array for empty input", () => {

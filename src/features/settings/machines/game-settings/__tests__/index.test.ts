@@ -1,11 +1,8 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { makeGameSettingsMachine } from "@/features/settings/machines/game-settings";
 import { withActor } from "@/lib/__tests__/machine-harness";
 import { makeCommandsStub } from "@/features/game/machines/__tests__/stubs";
-
-// constants
 import { INITIAL_GAME_SETTINGS } from "@/features/settings/machines/game-settings/constants";
 
 describe("gameSettingsMachine", () => {

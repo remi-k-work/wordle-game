@@ -1,15 +1,10 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, HashSet, Layer, Metric, Option, Tracer } from "effect";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
 import { metrics } from "@/features/telemetry/domain/metrics";
-
-// types
 import type { TelemetryAttributes } from "@/features/telemetry/services/telemetry-tracker";
 import type { RunSession } from "@/features/game/machines/run-session/models";
 import type { WordChallenge } from "@/features/game/machines/word-challenge/models";
-
-// constants
 import { SPAN_LOG_RUN_COMPLETED, SPAN_LOG_WORD_WON } from "@/features/telemetry/domain/constants";
 
 const SESSION_ID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
@@ -38,8 +33,6 @@ const wordChallenge: WordChallenge = {
   blockedLetters: HashSet.empty(),
 };
 
-// Each case gets a fresh metric registry and a recording tracer, so assertions
-// see only the metrics and spans the tracker emitted for that case.
 const withHarness = <A, E>(layer: Layer.Layer<TelemetryTracker>, makeEffect: (spans: Array<Tracer.Span>) => Effect.Effect<A, E, TelemetryTracker>) => {
   const spans: Array<Tracer.Span> = [];
   const tracer = Tracer.make({
@@ -53,8 +46,6 @@ const withHarness = <A, E>(layer: Layer.Layer<TelemetryTracker>, makeEffect: (sp
   return makeEffect(spans).pipe(Effect.provide(layer), Effect.provideService(Tracer.Tracer, tracer), Effect.provideService(Metric.MetricRegistry, new Map()));
 };
 
-// `Metric.Snapshot` is not exported by the package's declaration file, so derive
-// the snapshot type from the `Metric.snapshot` effect instead.
 type MetricSnapshot = Effect.Success<typeof Metric.snapshot>[number];
 
 const snapshotById = (snapshots: ReadonlyArray<MetricSnapshot>, id: string) => snapshots.find((snapshot) => snapshot.id === id);
@@ -83,13 +74,11 @@ describe("TelemetryTracker", () => {
 
         const snapshots = yield* Metric.snapshot;
 
-        // The machine increments `currentTurn` on submit, so turn 3 means two guesses
         assert.strictEqual(histogramSum(snapshots, metrics.guessesToWin.id), 2);
         assert.strictEqual(histogramSum(snapshots, metrics.timeToSolve.id), 42);
         assert.strictEqual(counterCount(snapshots, metrics.gamesPlayed.id), 1);
         assert.isUndefined(counterCount(snapshots, metrics.perfectGames.id));
 
-        // Every metric carries the caller's attributes
         assert.deepStrictEqual(snapshotById(snapshots, metrics.gamesPlayed.id)?.attributes, {
           sessionId: SESSION_ID,
           solutionsLanguage: "En",
@@ -110,7 +99,6 @@ describe("TelemetryTracker", () => {
       Effect.gen(function* () {
         const tracker = yield* TelemetryTracker;
 
-        // Without a run id, neither metrics nor the completion span are emitted
         yield* tracker.trackForfeitedRun(attributes, { ...runSession, runId: Option.none() }, wordChallenge);
         assert.lengthOf(yield* Metric.snapshot, 0);
         assert.lengthOf(spans, 0);

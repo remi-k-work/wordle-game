@@ -1,16 +1,9 @@
-// Regression guard: every schema on the getBestRunTrophyCard / addArcadeRunSummary
-// wire path must compile under the SchemaBinary RPC codec. SchemaBinary rejects
-// unions whose members are not uniquely identifiable (e.g. two plain strings),
-// which fails at first encode — surfacing as a silent onFailure skeleton in the UI.
 import { DateTime, Effect, Option, Schema } from "effect";
 import * as SchemaBinary from "effect/encoding/SchemaBinary";
 import { assert, describe, it } from "@effect/vitest";
 import { AddArcadeRunSummary } from "@/features/telemetry/domain/models";
 import { BestRunTrophyCardData } from "@/features/charts/domain/models";
 
-// `make` bypasses validation, so the fixtures are built lazily rather than at
-// module scope: a renamed schema field then fails one test instead of crashing
-// the whole file during import
 const trophyValue = () =>
   BestRunTrophyCardData.make({
     deathReason: "Guesses",
@@ -22,8 +15,6 @@ const trophyValue = () =>
   });
 
 const sentinelValue = () => {
-  // Built from one base allocation rather than calling `trophyValue()` once per
-  // field: `make` bypasses validation, so the extra copies were pure garbage
   const base = trophyValue();
   return BestRunTrophyCardData.make({
     deathReason: "Forfeit",
@@ -35,17 +26,9 @@ const sentinelValue = () => {
   });
 };
 
-// Encodes to the binary wire form and decodes it back. Both halves are
-// Effect-returning, so a shape mismatch surfaces as a SchemaError inside the
-// test's failure channel instead of a raw throw that vitest reports as an
-// unhandled exception. `decodeEffect`/`encodeEffect` rebuild a parser per call,
-// which is immaterial at test scope
 const roundTrip = <A>(codec: Schema.Codec<A, Uint8Array<ArrayBuffer>, never, never>, value: A) =>
   Schema.encodeEffect(codec)(value).pipe(Effect.flatMap((encoded) => Schema.decodeEffect(codec)(encoded)));
 
-// The `Option` wrapper `getBestRunTrophyCard` declares as its RPC success type.
-// Both arms matter: `findOneOption` yields `None` for an empty leaderboard, and
-// that is the arm most likely to hit a SchemaBinary union-encoding bug
 const trophyOption = Schema.Option(BestRunTrophyCardData);
 
 describe("trophy card RPC wire schemas", () => {

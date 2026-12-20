@@ -30,32 +30,25 @@ describe("gameLogic", () => {
       Effect.gen(function* () {
         const start = Option.some(yield* DateTime.now);
 
-        // < 30s: 1.5x
         yield* TestClock.adjust(Duration.seconds(20));
         const scoreFast = calculateScore(4, start, yield* DateTime.now);
         assert.strictEqual(scoreFast.speedMultiplier, 1.5);
-        assert.strictEqual(scoreFast.wordScore, 600); // 400 * 1.5
+        assert.strictEqual(scoreFast.wordScore, 600);
 
-        // < 60s: 1.2x
-        // We are already at 20s, add 25s more to reach 45s
         yield* TestClock.adjust(Duration.seconds(25));
         const scoreMedium = calculateScore(4, start, yield* DateTime.now);
         assert.strictEqual(scoreMedium.speedMultiplier, 1.2);
-        assert.strictEqual(scoreMedium.wordScore, 480); // 400 * 1.2
+        assert.strictEqual(scoreMedium.wordScore, 480);
 
-        // < 180s: 1.0x
-        // We are at 45s, add 75s more to reach 120s
         yield* TestClock.adjust(Duration.seconds(75));
         const scoreSlow = calculateScore(4, start, yield* DateTime.now);
         assert.strictEqual(scoreSlow.speedMultiplier, 1.0);
-        assert.strictEqual(scoreSlow.wordScore, 400); // 400 * 1.0
+        assert.strictEqual(scoreSlow.wordScore, 400);
 
-        // >= 180s: 0.8x
-        // We are at 120s, add 80s more to reach 200s
         yield* TestClock.adjust(Duration.seconds(80));
         const scoreVerySlow = calculateScore(4, start, yield* DateTime.now);
         assert.strictEqual(scoreVerySlow.speedMultiplier, 0.8);
-        assert.strictEqual(scoreVerySlow.wordScore, 320); // 400 * 0.8
+        assert.strictEqual(scoreVerySlow.wordScore, 320);
       })
     );
   });
@@ -65,15 +58,11 @@ describe("gameLogic", () => {
       Effect.gen(function* () {
         const start = yield* DateTime.now;
 
-        // Turn 1 (first guess), no time elapsed -> Full base points (1000) * max multiplier (1.5) = 1500
         assert.strictEqual(calculatePotentialScore(1, Option.none(), start), 1500);
 
-        // Turn 1, 20s elapsed -> 1000 * 1.5 = 1500
         yield* TestClock.adjust(Duration.seconds(20));
         assert.strictEqual(calculatePotentialScore(1, Option.some(start), yield* DateTime.now), 1500);
 
-        // Turn 3 (two guesses completed), 45s elapsed -> 600 * 1.2 = 720
-        // We are at 20s, add 25s more to reach 45s
         yield* TestClock.adjust(Duration.seconds(25));
         assert.strictEqual(calculatePotentialScore(3, Option.some(start), yield* DateTime.now), 720);
       })
@@ -82,15 +71,10 @@ describe("gameLogic", () => {
 
   describe("calculatePotentialScoreFromElapsed", () => {
     it("applies the base points and speed multiplier for the elapsed duration", () => {
-      // Turn 1 (1000 base): < 30s -> 1.5x = 1500
       assert.strictEqual(calculatePotentialScoreFromElapsed(1, 20), 1500);
-      // Turn 4 (400 base): < 30s -> 1.5x = 600
       assert.strictEqual(calculatePotentialScoreFromElapsed(4, 20), 600);
-      // Turn 4 (400 base): < 60s -> 1.2x = 480
       assert.strictEqual(calculatePotentialScoreFromElapsed(4, 45), 480);
-      // Turn 4 (400 base): < 180s -> 1.0x = 400
       assert.strictEqual(calculatePotentialScoreFromElapsed(4, 120), 400);
-      // Turn 4 (400 base): >= 180s -> 0.8x = 320
       assert.strictEqual(calculatePotentialScoreFromElapsed(4, 200), 320);
     });
 
@@ -100,7 +84,6 @@ describe("gameLogic", () => {
         yield* TestClock.adjust(Duration.seconds(45));
         const now = yield* DateTime.now;
 
-        // Both entry points resolve the same duration to the same score (turn 3, 45s -> 600 * 1.2 = 720)
         assert.strictEqual(calculatePotentialScoreFromElapsed(3, 45), 720);
         assert.strictEqual(calculatePotentialScore(3, Option.some(start), now), 720);
       })
@@ -110,11 +93,7 @@ describe("gameLogic", () => {
   describe("computeKeypadState", () => {
     it("accumulates colors correctly", () => {
       const keypad = computeKeypadState("APPLE", ["AMPLE", "PAPER"]);
-      // AMPLE -> A:green, M:grey, P:green, L:green, E:green
-      // PAPER -> P:green, A:yellow, P:green, E:green, R:grey
-      // Assert the Option itself instead of unwrapping through null: a missing
-      // key fails as a readable Option mismatch instead of a null comparison
-      assert.deepEqual(HashMap.get(keypad, "A"), Option.some("green")); // yellow in PAPER, but green in AMPLE
+      assert.deepEqual(HashMap.get(keypad, "A"), Option.some("green"));
       assert.deepEqual(HashMap.get(keypad, "M"), Option.some("grey"));
       assert.deepEqual(HashMap.get(keypad, "P"), Option.some("green"));
       assert.deepEqual(HashMap.get(keypad, "R"), Option.some("grey"));
@@ -124,7 +103,6 @@ describe("gameLogic", () => {
   describe("computeGreyLetters", () => {
     it("collects letters absent from the secret word across all guesses", () => {
       const greyLetters = computeGreyLetters("APPLE", ["AMPLE", "PAPER"]);
-      // AMPLE greys M; PAPER greys R — A, P, L, E exist in the secret and stay live
       assert.isTrue(HashSet.has(greyLetters, "M"));
       assert.isTrue(HashSet.has(greyLetters, "R"));
       assert.isFalse(HashSet.has(greyLetters, "A"));
@@ -135,7 +113,6 @@ describe("gameLogic", () => {
 
     it("never greys a letter that exists in the secret word, no matter the guesses", () => {
       const greyLetters = computeGreyLetters("APPLE", ["MELON", "ROLES", "TOMBS"]);
-      // M, N, O, R, S, T, B are absent from APPLE; every A/P/L/E occurrence is yellow/green
       assert.isTrue(HashSet.has(greyLetters, "N"));
       assert.isTrue(HashSet.has(greyLetters, "T"));
       assert.isFalse(HashSet.has(greyLetters, "A"));

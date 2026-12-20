@@ -1,11 +1,8 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { alertMachine } from "@/machines/alert";
 import { hangLogic, withActor } from "@/lib/__tests__/machine-harness";
 
-// The confirm callback is supplied by the caller; these tests use a hanging
-// actor only where the mid-flight `submitting` state matters.
 const hangingMachine = alertMachine.provide({
   actors: { runOkayedActor: hangLogic },
 });

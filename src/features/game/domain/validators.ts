@@ -16,9 +16,7 @@ import { MAX_TURNS, WORD_LENGTH } from "./constants";
 
 const LETTER_REGEX = /^[A-ZĄĆĘŁŃÓŚŹŻ]$/u;
 
-// Classifies a physical key once — normalizing its case — so every consumer
-// shares one normalization and one validity rule instead of re-running
-// `toUpperCase` and the letter regex at each call site
+// Classifies a physical key once — normalizing its case
 export const classifyKey = (pressedKey: string): ClassifiedKey => {
   const letter = pressedKey.toUpperCase();
   if (letter === "ENTER") return { kind: "enter" };

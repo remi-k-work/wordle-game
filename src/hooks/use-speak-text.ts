@@ -11,17 +11,10 @@ import {
 } from "@/state/production";
 import { matchLanguage } from "@/features/game/domain/helpers";
 
-// A plain closure, not a `useCallback`: nothing in the body reads React state or
-// props (settings are read imperatively below), and every call site wraps it in
-// its own inline arrow, so a stable identity here would be discarded before it
-// could stabilize anything downstream
 export function useSpeakText() {
   return (sanitizedText: string) => {
     if (typeof window === "undefined" || !window.speechSynthesis) {
-      // Fire-and-forget through the shared client runtime so browser warnings
-      // share the app's logging sink (same policy as the machine Effect actions).
-      // runFork (not `void runPromise`) — it returns a Fiber instead of a
-      // dangling Promise, so a failure can never surface as an unhandled rejection
+      // Fire-and-forget through the shared client runtime so browser warnings share the app's logging sink
       RuntimeClient.runFork(Effect.logWarning("Speech Synthesis is not supported in this environment."));
       return;
     }
@@ -35,9 +28,7 @@ export function useSpeakText() {
     synth.cancel();
 
     // Voice settings are only needed at speak time, so they are read imperatively
-    // from the shared registry here instead of being subscribed to in render —
-    // settings changes no longer re-render every mounted speak button
-    // (rerender-defer-reads)
+    // from the shared registry here instead of being subscribed to in render
     const registry = sharedAtomRegistry;
     const solutionsLanguage = registry.get(gameSettingsSolutionsLanguageAtom);
     const voiceVoice = registry.get(gameSettingsVoiceAtom);
@@ -45,15 +36,12 @@ export function useSpeakText() {
     const voiceRate = registry.get(gameSettingsVoiceRateAtom);
     const voicePitch = registry.get(gameSettingsVoicePitchAtom);
 
-    // Available voices are read at speak time too; by the time the user can click,
-    // speechSynthesis has populated its voice list (useSpeechVoices' `voiceschanged`
-    // subscription is only needed by components that *render* the voice list)
+    // Available voices are read at speak time too
     const voices = synth.getVoices();
 
     const utterance = new SpeechSynthesisUtterance(trimmed);
 
-    // Find the voice through a fallback chain, most specific first: the stored
-    // name, the language default, any voice in the language, then any voice at all
+    // Find the voice through a fallback chain, most specific first
     const targetLangPrefix = matchLanguage(solutionsLanguage, "en", "pl");
     const matchingLangs = Array.filter(voices, (voice) => voice.lang.toLowerCase().startsWith(targetLangPrefix));
 

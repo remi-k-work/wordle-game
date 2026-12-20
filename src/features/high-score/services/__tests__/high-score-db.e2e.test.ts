@@ -1,15 +1,11 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 import { HighScoreDB } from "@/features/high-score/services/high-score-db";
 import { AddNewHighScore } from "@/features/high-score/machines/high-score/models";
 import { PgContainer, runDdlStatements } from "@/features/charts/queries/__tests__/_pg-container";
-
-// types
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 
-// Mirrors the `high_score` DDL in seed/migrations/001_init_high_score.ts
 const HIGH_SCORE_DDL = `
 DROP TABLE IF EXISTS high_score;
 CREATE TABLE high_score (
@@ -63,7 +59,6 @@ const fullEnBoard: ReadonlyArray<SeedEntry> = [
   { playerName: "AAJ", score: 91, streak: 0, solutionsLang: "En" },
 ];
 
-// The production service graph (HighScoreDB over SqlClient) with the test container as the SQL driver
 const HighScoreDBLive = HighScoreDB.layerWithoutDependencies.pipe(Layer.provideMerge(PgContainer.ClientLive));
 
 describe("high-score-db e2e", () => {

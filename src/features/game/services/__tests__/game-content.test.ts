@@ -1,9 +1,7 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
 import { GameContent } from "@/features/game/services/game-content";
 
-// The real `make`, built through `layer` exactly as production does
 describe("GameContent.layer", () => {
   it.effect("serves the decoded assets for each language", () =>
     Effect.gen(function* () {

@@ -6,10 +6,6 @@ import { EN_SESSION, SESSION_A, SESSION_B, seedRunTables, type RunSummaryRow } f
 import { BestRunTrophyCardArgs } from "@/features/charts/domain/models";
 import { bestRunTrophyCardQuery } from "@/features/charts/queries/best-run-trophy-card";
 
-// Three runs:
-// - SESSION_A (Pl): score 500, streak 3, Forfeit, failedOnWord "N/A" (personal best)
-// - SESSION_B (Pl): score 800, streak 5, Guesses, failedOnWord "WORDS" (global best)
-// - EN_SESSION (En): score 1000, streak 10, Guesses, failedOnWord "WORDS" (must be language-filtered)
 const FIXTURE_ROWS: ReadonlyArray<RunSummaryRow> = [
   {
     runId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
@@ -59,10 +55,6 @@ describe("best-run-trophy-card e2e", () => {
 
         const result = yield* bestRunTrophyCardQuery(sql)(makeRequest(SESSION_A, "personal"));
 
-        // Session A has one run (score 500). Session B has higher score (800) but is a different session.
-        // The EN row is excluded by language filter.
-        // `getOrThrow` over the `isSome` guard + nested assertions: the earlier
-        // shape asserted twice and then re-read the unwrapped value by hand
         const bestRun = Option.getOrThrow(result);
         assert.strictEqual(bestRun.finalScore, 500);
         assert.strictEqual(bestRun.finalStreak, 3);
@@ -78,8 +70,6 @@ describe("best-run-trophy-card e2e", () => {
 
         const result = yield* bestRunTrophyCardQuery(sql)(makeRequest(SESSION_A, "global"));
 
-        // Global mode considers all Pl sessions; Session B has score 800 > Session A's 500.
-        // The EN row (score 1000) is excluded by language filter.
         const bestRun = Option.getOrThrow(result);
         assert.strictEqual(bestRun.finalScore, 800);
         assert.strictEqual(bestRun.finalStreak, 5);
@@ -93,7 +83,6 @@ describe("best-run-trophy-card e2e", () => {
         const sql = yield* SqlClient.SqlClient;
         yield* seedFixture;
 
-        // Empty the table so the global lookup genuinely has no candidates
         yield* sql`DELETE FROM arcade_run_summary`;
 
         const request = yield* Schema.decodeEffect(BestRunTrophyCardArgs)({

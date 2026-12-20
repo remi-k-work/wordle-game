@@ -1,4 +1,3 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { Atom } from "effect/reactivity";
@@ -7,16 +6,10 @@ import { makeWordMetaMachine } from "@/features/game/machines/word-meta";
 import { RpcGameClient } from "@/features/game/rpc/client";
 import { layerFake } from "@/domain/__tests__/rpc-client-fake";
 import { hangLogic, withActor } from "@/lib/__tests__/machine-harness";
-
-// types
 import type { EffectSourceArgs } from "@xstate/effect";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { WordMetaDeps } from "@/features/game/machines/word-meta";
 
-// The metadata actors read the injected settings selector and the game RPC
-// client. These tests inject a fixed language and a content fake, so the real
-// actor logic runs end to end (including the independent riddle/definition and
-// audio fetches) without a settings machine or the network.
 const deps = (language: SolutionsLanguage = "En"): WordMetaDeps => ({
   settingsSolutionsLanguage: Atom.make<SolutionsLanguage>(language),
 });
@@ -24,8 +17,6 @@ const deps = (language: SolutionsLanguage = "En"): WordMetaDeps => ({
 const RIDDLE_AUDIO: Uint8Array = new Uint8Array([1, 2, 3]);
 const DEFINITION_AUDIO: Uint8Array = new Uint8Array([4, 5, 6]);
 
-// A defect replaces an actor that should never fail; the machine treats actor
-// errors as non-critical and falls back to `ready`
 const die = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.die(new Error("metadata fetch failed")));
 
 describe("wordMetaMachine", () => {

@@ -8,8 +8,6 @@ import type { Color, TheSecretWord, WordScore } from "./models";
 import type { WordChallenge } from "@/features/game/machines/word-challenge/models";
 
 // The single owner of the word-score formula: base points scaled by the speed
-// multiplier, rounded to a whole point. Every score reading (persisted word
-// score, live potential, simulator) derives from it, so the formula cannot drift
 const computeWordScore = (basePointsPerTurn: number, speedMultiplier: number) => Math.round(basePointsPerTurn * speedMultiplier);
 
 // Calculates the player's word score based on the turn they won on and how long it took them

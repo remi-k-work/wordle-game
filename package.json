@@ -16,6 +16,8 @@
     "gt:validate": "gt validate",
     "seed-sol-en": "vpx ./src/seed/solutions-en.ts",
     "seed-sol-pl": "vpx ./src/seed/solutions-pl.ts",
+    "seed-def-en": "vpx ./src/seed/definitions-en.ts",
+    "seed-def-pl": "vpx ./src/seed/definitions-pl.ts",
     "sync-en": "vpx ./src/seed/sync-en.ts",
     "sync-pl": "vpx ./src/seed/sync-pl.ts",
     "seed-dic-en": "vpx ./src/seed/dictionary-en.ts",

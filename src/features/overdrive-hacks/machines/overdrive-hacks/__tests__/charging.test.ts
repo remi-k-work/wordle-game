@@ -1,19 +1,11 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { createEffectLogic } from "@xstate/effect";
 import { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
 import { hangLogic, withActor } from "@/lib/__tests__/machine-harness";
 import { makeOverdriveHacksDeps } from "./deps";
-
-// types
 import type { EffectSourceArgs } from "@xstate/effect";
 
-// Charging the run score is the machine's decision, not the actor's: it spends
-// when the actor returns a result and does nothing when the actor yields none.
-// A stub EMP actor returns a fixed result, so that decision is observable
-// without the actor's atom reads (its domain logic is covered by the
-// candidates tests); `hangLogic` keeps the other actors inert.
 const empSucceeds = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.succeedSome(["X", "Y", "Z"]));
 const empYieldsNone = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.succeedNone);
 

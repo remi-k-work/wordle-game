@@ -1,4 +1,3 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
 import { Atom } from "effect/reactivity";
@@ -7,8 +6,6 @@ import { makeWordChallengeMachine } from "@/features/game/machines/word-challeng
 import { WORD_CHALLENGE_DELAYS } from "@/features/game/machines/word-challenge/constants";
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
 import { makeEventSink, withActor } from "@/lib/__tests__/machine-harness";
-
-// types
 import type { EventFromLogic } from "xstate";
 import type { TestActorHandle } from "@/lib/__tests__/machine-harness";
 import type { RunSession } from "@/features/game/machines/run-session/models";
@@ -27,7 +24,6 @@ const makeTestMachine = () => {
 
 const dictionary = Option.some(HashSet.fromIterable(["APPLE", "BANAN"]));
 
-// Drive the machine from `awaitingGameData` to `typing`
 const setupWord = Effect.fnUntraced(function* (send: TestActorHandle<ReturnType<typeof makeTestMachine>["machine"]>["send"], word: string) {
   yield* send({ type: "gameDataLoaded", dictionary });
   yield* send({ type: "secretWordPicked", theSecretWord: "APPLE" });

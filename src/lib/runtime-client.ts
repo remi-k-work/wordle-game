@@ -13,11 +13,7 @@ import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracke
 import { TelemetryWorkerLayer } from "@/features/telemetry/services/telemetry-worker";
 import { sharedAtomRegistry } from "@/ui/atom-registry-provider";
 
-// The service layers a caller may swap when rebuilding the runtime graph (the
-// composition root). Logging and the telemetry hub/tracer are part of the shape
-// and stay fixed. Each override is typed as the production layer it replaces, so
-// a fake must provide the same service shape. The atom registry and KVS default
-// to the browser singletons; tests substitute an isolated pair.
+// The service layers a caller may swap when rebuilding the runtime graph (the composition root)
 interface MainLayerOverrides {
   readonly gameRpc?: typeof RpcGameClient.layer;
   readonly highScoreRpc?: typeof RpcHighScoreClient.layer;
@@ -36,8 +32,7 @@ const telemetryReadyLayer = (telemetryRpc: typeof RpcTelemetryClient.layer) =>
 const sharedRegistryLayer = Layer.succeed(AtomRegistry.AtomRegistry, sharedAtomRegistry);
 const AtomReadyLayer = Layer.mergeAll(sharedRegistryLayer, Reactivity.layer, BrowserKeyValueStore.layerLocalStorage);
 
-// Rebuilds the atom base with the caller's substitutes; the production default
-// stays the exact same layer graph (and therefore the same memoized services)
+// Rebuilds the atom base with the caller's substitutes
 const makeAtomReadyLayer = ({ atomRegistry, keyValueStore }: MainLayerOverrides) =>
   atomRegistry === undefined && keyValueStore === undefined
     ? AtomReadyLayer
@@ -55,18 +50,13 @@ export const makeMainLayer = (overrides: MainLayerOverrides = {}) =>
     makeAtomReadyLayer(overrides)
   );
 
-// The telemetry-bootstrap runtime additionally runs the telemetry worker so the
-// app can start collecting metrics
+// The telemetry-bootstrap runtime additionally runs the telemetry worker so the app can start collecting metrics
 const makeTelemetryStarterLayer = (overrides: Pick<MainLayerOverrides, "telemetryRpc"> = {}) =>
   Layer.mergeAll(LoggerLayer, TelemetryWorkerLayer, AtomReadyLayer).pipe(
     Layer.provideMerge(telemetryReadyLayer(overrides.telemetryRpc ?? RpcTelemetryClient.layer))
   );
 
-// Builds one atom runtime and its `ManagedRuntime` over the same layer and memo
-// map. Sharing the memo map is what lets two runtimes built from it (the app
-// runtime and the telemetry starter) memoize the same telemetry services
-// instead of constructing them twice; callers that must share services pass the
-// same memo map to both calls.
+// Builds one atom runtime and its `ManagedRuntime` over the same layer and memo map
 export const makeRuntime = <A, E = never>(layer: Layer.Layer<A, E, never>, memoMap: Layer.MemoMap = Layer.makeMemoMapUnsafe()) => ({
   memoMap,
   RuntimeAtom: Atom.context({ memoMap })(layer),

@@ -14,7 +14,21 @@ export interface GameDataActionsDeps {
 }
 
 export const makeGameDataActions = (deps: GameDataActionsDeps): ActionImplementations<typeof Actions> => ({
-  onSecretWordSelected: ({ theSecretWord }) => deps.commands().publishSecretWord({ theSecretWord }),
+  onSecretWordSelected: ({ theSecretWord }) =>
+    Effect.all(
+      [
+        // *** TEST CODE ***
+        // *** TEST CODE ***
+        // *** TEST CODE ***
+        Effect.log(`The Secret Word: ${theSecretWord}`),
+        // *** TEST CODE ***
+        // *** TEST CODE ***
+        // *** TEST CODE ***
+
+        deps.commands().publishSecretWord({ theSecretWord }),
+      ],
+      { discard: true }
+    ),
 
   // Notify the word challenge machine that game data is ready (no word yet — idle state)
   onGameDataLoaded: ({ dictionary }) => deps.commands().publishGameData({ dictionary }),

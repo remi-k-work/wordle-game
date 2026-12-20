@@ -1,18 +1,14 @@
-// services, features, and other libraries
 import { Effect, Layer } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
 import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
-
-// types
 import type { AnyActorLogic, EventFromLogic, SnapshotFrom } from "xstate";
 import type { EffectActor, EffectActorOptions, EffectSourceArgs, RequirementsFrom } from "@xstate/effect";
 import type { Scope } from "effect";
 
 const machineTestLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
-
 export const hangLogic = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.never);
 
 interface EventSink<E> {

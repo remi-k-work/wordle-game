@@ -1,4 +1,3 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Option } from "effect";
 import { Atom } from "effect/reactivity";
@@ -7,8 +6,6 @@ import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/consta
 import { INITIAL_WORD_CHALLENGE } from "@/features/game/machines/word-challenge/constants";
 import { makeEventSink, withActor } from "@/lib/__tests__/machine-harness";
 import { makeCommandsStub } from "@/features/game/machines/__tests__/stubs";
-
-// types
 import type { EventFromLogic } from "xstate";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { RunResult } from "@/features/game/machines/run-session/models";
@@ -100,11 +97,9 @@ describe("runSessionMachine", () => {
       machine,
       ({ send, snapshot }) =>
         Effect.gen(function* () {
-          // between words -> a word is now in progress
           yield* send({ type: "nextWordRequested" });
           assert.isTrue(snapshot().matches({ active: "playing" }));
 
-          // a second request while a word is in progress is impossible and ignored
           yield* send({ type: "nextWordRequested" });
           assert.isTrue(snapshot().matches({ active: "playing" }));
           assert.deepEqual(commandCalls, ["requestNextWord"]);
@@ -195,11 +190,9 @@ describe("runSessionMachine", () => {
       machine,
       ({ send, snapshot }) =>
         Effect.gen(function* () {
-          // The word ended while the hack was applying: the run still owns the charge
           yield* send({ type: "runScoreSpent", amount: 120 });
           assert.strictEqual(snapshot().context.runScore, 380);
 
-          // In progress charges behave the same
           yield* send({ type: "nextWordRequested" });
           yield* send({ type: "runScoreSpent", amount: 120 });
           assert.strictEqual(snapshot().context.runScore, 260);

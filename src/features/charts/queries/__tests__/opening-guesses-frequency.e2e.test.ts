@@ -6,10 +6,6 @@ import { EN_INSTANCE, EN_SESSION, INSTANCE_A1, INSTANCE_B1, SESSION_A, SESSION_B
 import { AnyChartArgs } from "@/features/charts/domain/models";
 import { openingGuessesFrequencyQuery } from "@/features/charts/queries/opening-guesses-frequency";
 
-// Two Pl sessions (A = personal, B = other player sharing word ASTRA) + one En
-// row (excluded by solutions_language = 'Pl'). Payloads use the producer's
-// {"occurrences": {"WORD": N}} shape. SQL expands via LATERAL jsonb_each_text
-// and aggregates per UPPER(kv.key) — backing the makeWordFrequencyQuery factory.
 const FIXTURE_ROWS: ReadonlyArray<GlobalPulseRow> = [
   {
     sessionId: SESSION_A,
@@ -35,9 +31,7 @@ const FIXTURE_ROWS: ReadonlyArray<GlobalPulseRow> = [
 ];
 
 const seedFixture = seedGlobalPulse(FIXTURE_ROWS);
-
 const makeRequest = (sessionId: string): AnyChartArgs => Schema.decodeSync(AnyChartArgs)({ sessionId, solutionsLanguage: "Pl" });
-
 const TestLayer = PgContainer.ClientLive;
 
 describe("opening-guesses frequency e2e", () => {
@@ -49,10 +43,6 @@ describe("opening-guesses frequency e2e", () => {
 
         const rows = yield* openingGuessesFrequencyQuery(sql)(makeRequest(SESSION_A));
 
-        // GRAMY: personal(A)=2, global(A+B)=2 (En excluded). ASTRA: personal(A)=1,
-        // global(A+B)=2. BLIMP lives only in the En row → filtered out entirely.
-        // Order: both have personal>0 (rank 1); global ties at 2; tie-break by
-        // personal DESC → GRAMY(2) before ASTRA(1); then word ASC.
         assert.deepEqual(
           rows.map((r) => ({ word: r.word, personal: r.personal, global: r.global })),
           [
@@ -68,7 +58,6 @@ describe("opening-guesses frequency e2e", () => {
         const sql = yield* SqlClient.SqlClient;
         yield* seedFixture;
 
-        // Session B emitted ASTRA only; GRAMY is global-only with personal=0.
         const rows = yield* openingGuessesFrequencyQuery(sql)(makeRequest(SESSION_B));
 
         assert.deepEqual(

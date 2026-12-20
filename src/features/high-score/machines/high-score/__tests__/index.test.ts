@@ -1,21 +1,14 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
 import { layerFake } from "@/domain/__tests__/rpc-client-fake";
 import { makeEventSink, withActor } from "@/lib/__tests__/machine-harness";
-
-// types
 import type { EventFromLogic } from "xstate";
 import type { HighScoreEntry } from "@/features/high-score/domain/models";
 import type { HighScoreToast } from "@/features/high-score/machines/high-score";
 import type { modalMachine } from "@/machines/modal";
 
-// The qualification and submission actors do real RPC work; injecting a content
-// fake client keeps the machine -> actor -> RPC call path without a network. The
-// toast sink is injected too, so the outcome actions run for real and the test
-// observes the copy they show
 const makeTestMachine = () => {
   const toasts: HighScoreToast[] = [];
   const modalSink = makeEventSink<EventFromLogic<typeof modalMachine>>();

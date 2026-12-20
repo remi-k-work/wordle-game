@@ -16,9 +16,6 @@ type Args = GuardArgs<WordChallenge, Events>;
 // Guards reached from an `after` transition also see XState's reserved after-event
 type AfterArgs = GuardArgs<WordChallenge, Events | AfterEvent>;
 
-// The physical-key rules (enter/backspace/letter) are not guards here: the
-// `keyPressed` transitions classify the key once with `classifyKey` and dispatch
-// on the result, so a per-key guard would only re-classify the same key
 export const guards = {
   isValidWord: ({ context }: Args) =>
     canSubmitGuess(

@@ -1,4 +1,3 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
@@ -15,7 +14,6 @@ const pulse = new AddGlobalPulse({
   instanceId: RUN_ID,
   solutionsLanguage: "En",
   metricName: "runStarted",
-  // The worker encodes the payload as a JSON string before it reaches the pg client
   metricPayload: '{"count":7}',
 });
 
@@ -38,9 +36,6 @@ const runWordEvent = new AddRunWordEvent({
   timeSeconds: 42,
 });
 
-// The same service graph the production RPC handler builds (TelemetryDB over
-// SqlClient), only with the driver swapped for the test container. Provisioning
-// through `layerWithoutDependencies` runs the real `make` end to end
 const TelemetryDBLive = TelemetryDB.layerWithoutDependencies.pipe(Layer.provideMerge(PgContainer.ClientLive));
 
 describe("telemetry-db e2e", () => {

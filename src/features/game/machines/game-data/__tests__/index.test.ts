@@ -1,4 +1,3 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
 import { Atom } from "effect/reactivity";
@@ -10,19 +9,12 @@ import { RpcGameClient } from "@/features/game/rpc/client";
 import { layerFake } from "@/domain/__tests__/rpc-client-fake";
 import { withActor } from "@/lib/__tests__/machine-harness";
 import { makeCommandsStub } from "@/features/game/machines/__tests__/stubs";
-
-// types
 import type { EffectSourceArgs } from "@xstate/effect";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { RpcClientFake } from "@/domain/__tests__/rpc-client-fake";
 import type { GameDataDeps } from "@/features/game/machines/game-data";
-
-// constants
 import { GAME_DATA_TIMEOUT_MS } from "@/features/game/machines/game-data/constants";
 
-// The real actors read `settingsSolutionsLanguage`, call `RpcGameClient`, and
-// pick a word with `Random.choice`. Stubbing only `RpcGameClient` via
-// `layerFake` exercises the machine, actions, and actors end to end.
 const loadedGameData = {
   solutions: Option.some(["APPLE"] as const),
   dictionary: Option.some(HashSet.fromIterable(["APPLE"])),
@@ -37,8 +29,6 @@ const makeRpcLayer = (overrides: RpcClientFake<typeof RpcGameClient> = {}) =>
     ...overrides,
   });
 
-// `selectSecretWordActor` is deterministic over `context.solutions` (no RPC),
-// so only the word-selection retry-recovery test swaps it out to fail once.
 const pickFailsOnce = () => {
   let attempts = 0;
   return createEffectLogic((_args: EffectSourceArgs<unknown>) => {

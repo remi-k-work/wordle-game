@@ -1,4 +1,3 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
@@ -6,17 +5,10 @@ import { RpcOverdriveHacksClient } from "@/features/overdrive-hacks/rpc/client";
 import { layerFake } from "@/domain/__tests__/rpc-client-fake";
 import { withActor } from "@/lib/__tests__/machine-harness";
 import { makeOverdriveHacksDeps } from "./deps";
-
-// types
 import type { RpcClientFake } from "@/domain/__tests__/rpc-client-fake";
 import type { OverdriveHackId } from "@/features/overdrive-hacks/domain/models";
-
-// constants
 import { OVERDRIVE_HACK_COST } from "@/features/overdrive-hacks/domain/constants";
 
-// The real actors read the seeded Word Challenge state atoms and call
-// `RpcOverdriveHacksClient` for Override clues and audio. Stubbing only the
-// RPC client via `layerFake` exercises the machine, actions, and actors end to end.
 const OVERRIDE_AUDIO = new Uint8Array([1, 2, 3]);
 
 const makeRpcLayer = (overrides: RpcClientFake<typeof RpcOverdriveHacksClient> = {}) =>
@@ -100,7 +92,6 @@ describe("overdriveHacksMachine", () => {
           yield* send({ type: "hackRequested", overdriveHackId: "override", runScore: 10_000 });
           assert.isTrue(snapshot().matches({ active: "applyingOverrideHack" }));
 
-          // No concurrent hacks: a request while applying is ignored
           yield* send({ type: "hackRequested", overdriveHackId: "sonar", runScore: 10_000 });
           assert.isTrue(snapshot().matches({ active: "applyingOverrideHack" }));
         }),
@@ -116,8 +107,6 @@ describe("overdriveHacksMachine", () => {
         Effect.gen(function* () {
           yield* send({ type: "puzzleStarted" });
 
-          // An unknown id has no cost, so the affordability guard rejects it before
-          // classification; the machine never leaves `ready`
           yield* send({ type: "hackRequested", overdriveHackId: "unknown" as OverdriveHackId, runScore: 10_000 });
           assert.isTrue(snapshot().matches({ active: "ready" }));
         }),
@@ -137,8 +126,6 @@ describe("overdriveHacksMachine", () => {
           yield* waitFor((current) => current.matches({ active: "ready" }) && runSessionEvents.length > 0);
 
           assert.lengthOf(snapshot().context.empNukedLetters, 3);
-          // `assert.deepEqual` does not honor vitest's asymmetric matchers, so the
-          // shuffled block list is checked with `sameMembers` after narrowing the event
           assert.lengthOf(wordChallengeEvents, 1);
           const syncEvent = wordChallengeEvents[0];
           if (syncEvent.type === "blockedLettersChanged") {

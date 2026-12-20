@@ -2,12 +2,6 @@ import { assert, describe, it } from "@effect/vitest";
 import { Cause, Effect, Exit, Fiber, Logger, Option } from "effect";
 import { withAiFallback, AiSwitch } from "../helpers.server";
 
-// `withAiFallback` backs the non-critical AI enrichment RPCs (riddle, override,
-// TTS audio): its job is to degrade to `None` on ANY non-interrupting failure so
-// one bad generation never fails the request. These tests pin that contract —
-// especially the defect case, which the previous `orElseSucceed` recovery did
-// not cover (it left defects in the error channel)
-
 describe("withAiFallback", () => {
   it.effect("degrades a typed failure to None", () =>
     Effect.gen(function* () {
@@ -52,15 +46,10 @@ describe("withAiFallback", () => {
 
   it.effect("lets a pure interruption propagate instead of degrading", () =>
     Effect.gen(function* () {
-      // Forked (not awaited inline) so the interrupt does not take down the test fiber itself.
-      // No sleep is needed (and none is possible under `it.effect`'s virtual TestClock):
-      // the child self-interrupts the moment it runs, and `Fiber.await` waits for exactly that
       const fiber = yield* Effect.forkChild(withAiFallback(Effect.interrupt, Effect.succeedNone));
 
       const exit = yield* Fiber.await(fiber);
       assert.isTrue(Exit.isFailure(exit));
-      // Re-narrowing so the cause access is typed: the exit carries no failure
-      // in its type, the interrupt only shows up at runtime
       if (!Exit.isFailure(exit)) return;
       assert.isTrue(Cause.hasInterrupts(exit.cause));
     })
@@ -68,11 +57,6 @@ describe("withAiFallback", () => {
 
   it.effect("logs exactly the failures it recovers, and no cancellation", () =>
     Effect.gen(function* () {
-      // The recovery policy observes failures through `Effect.logError`, so a
-      // recording logger scoped to each run is how its behaviour is pinned.
-      // `Logger.layer` replaces the active loggers for the provided program
-      // (and any fiber forked inside it), keeping the test harness's own
-      // output out of the count
       let logCount = 0;
       const Recorder = Logger.make<unknown, void>(() => {
         logCount += 1;
@@ -84,14 +68,9 @@ describe("withAiFallback", () => {
           return yield* Fiber.await(fiber);
         }).pipe(Effect.provide(Logger.layer([Recorder])));
 
-      // A real failure is logged once, then degraded: the recovery must never
-      // be silent
       yield* runUnderRecorder(withAiFallback(Effect.fail("AiProviderError"), Effect.succeedNone));
       assert.strictEqual(logCount, 1);
 
-      // A pure interruption is lifecycle, not a failure: it propagates (the
-      // test above pins that) and emits no error-level log — otherwise every
-      // cancelled request would report itself as a failure
       logCount = 0;
       const exit = yield* runUnderRecorder(withAiFallback(Effect.interrupt, Effect.succeedNone));
       assert.isTrue(Exit.isFailure(exit));

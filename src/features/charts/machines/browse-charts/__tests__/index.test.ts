@@ -1,17 +1,12 @@
-// services, features, and other libraries
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { withActor } from "@/lib/__tests__/machine-harness";
 import { browseChartsMachine } from "..";
-
-// types
 import type { Navigate } from "../models";
 
 const DEBOUNCE_MS = 1000;
 
-// Records every navigate call's arguments so the debounce assertions can check
-// whether — and with what — navigation fired, without a vitest mock
 const makeNavigateRecorder = () => {
   const calls: unknown[][] = [];
   const navigate: Navigate = (...args: unknown[]) => {
@@ -70,7 +65,6 @@ describe("browseChartsMachine", () => {
         yield* TestClock.adjust(600);
         assert.lengthOf(calls, 0);
 
-        // A second change resets the 1000ms debounce window
         yield* h.send({ type: "solutionsLanguageChanged", solutionsLanguage: "En" });
         yield* TestClock.adjust(600);
         assert.isTrue(h.snapshot().matches("debouncing"));
@@ -99,7 +93,6 @@ describe("browseChartsMachine", () => {
         assert.isTrue(h.snapshot().matches("idle"));
         assert.strictEqual(h.snapshot().context.sl, "En");
 
-        // Advancing past the original debounce window must not fire stale navigation
         yield* TestClock.adjust(DEBOUNCE_MS);
         assert.lengthOf(calls, 0);
       })

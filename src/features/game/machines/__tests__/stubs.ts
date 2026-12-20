@@ -1,7 +1,4 @@
-// services, features, and other libraries
 import { Effect } from "effect";
-
-// types
 import type { GameCommandsShape } from "@/features/game/machines/protocol";
 
 interface CommandsStub {

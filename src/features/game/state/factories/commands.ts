@@ -12,8 +12,7 @@ import type { makeRunSessionMachine } from "@/features/game/machines/run-session
 import type { makeWordMetaMachine } from "@/features/game/machines/word-meta";
 import type { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
 
-// The instance's send atoms, one per machine the protocol fans out to. The read
-// type is `unknown` because the commands only ever write events.
+// The instance's send atoms, one per machine the protocol fans out to
 interface GameCommandsDeps {
   readonly modalSend: Atom.Writable<unknown, EventFromLogic<typeof modalMachine>>;
   readonly gameDataSend: Atom.Writable<unknown, EventFromLogic<ReturnType<typeof makeGameDataMachine>>>;
@@ -23,11 +22,7 @@ interface GameCommandsDeps {
   readonly overdriveHacksSend: Atom.Writable<unknown, EventFromLogic<ReturnType<typeof makeOverdriveHacksMachine>>>;
 }
 
-// The single place the cross-machine protocol lives: each command is an Effect
-// that fans an event out to the feature machines and the global modal, so "what
-// starting a run / ending a word / changing language means" cannot drift between
-// callers. The root builds this once every send atom exists; the machine actions
-// resolve it through their provider when the event runs.
+// The single place the cross-machine protocol lives
 export const makeGameCommands = (deps: GameCommandsDeps): GameCommandsShape => ({
   // A word is requested both when a run starts and between words: close any open modal and ask game-data to pick the next word
   requestNextWord: Effect.all([Atom.set(deps.modalSend, { type: "closed" }), Atom.set(deps.gameDataSend, { type: "nextWordRequested" })], {

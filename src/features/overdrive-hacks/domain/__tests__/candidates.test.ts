@@ -13,7 +13,6 @@ describe("overdrive hack candidates", () => {
   it("only offers Sonar vowels the player has not already found or revealed", () => {
     const candidates = computeSonarCandidates("AUDIO", ["ALERT"], ["A", "E", "I", "O", "U"], ["U"]);
 
-    // A was genuinely found in ALERT; U was already revealed by Sonar.
     assert.deepEqual(candidates, ["I", "O"]);
   });
 

@@ -4,10 +4,6 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { makeRpcClient } from "../helpers";
 import { layerFake } from "./rpc-client-fake";
 
-// `layerFake` is the test seam for every generated RPC client. These tests pin
-// it on a throwaway group so it never drifts: provided methods are served, and
-// an omitted method fails loudly instead of silently doing nothing.
-
 class RpcMath extends RpcGroup.make(
   Rpc.make("double", {
     payload: { value: Schema.Finite },

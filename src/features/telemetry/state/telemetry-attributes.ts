@@ -16,10 +16,7 @@ interface TelemetryAttributesDeps {
   readonly solutionsLanguage: Atom.Atom<SolutionsLanguage>;
 }
 
-// The only place telemetry reads application state; callers yield it inside the
-// same effect as the tracked action, so the attributes are never captured
-// earlier. Both inputs are injected so a composition root can read one game
-// instance's settings and the app's session.
+// The only place telemetry reads application state; callers yield it inside the same effect as the tracked action
 export const makeTelemetryAttributes = (deps: TelemetryAttributesDeps): TelemetryAttributesEffect =>
   Effect.gen(function* () {
     const sessionId = yield* Atom.get(deps.sessionId);
