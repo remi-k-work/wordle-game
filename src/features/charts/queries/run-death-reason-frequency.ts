@@ -7,8 +7,6 @@ import { dieOnDbFailure } from "@/domain/helpers";
 import type { Effect } from "effect";
 import type { MetricName } from "@/features/telemetry/domain/metrics";
 
-// Pinned to the telemetry registry's key so a metric rename surfaces here as a
-// compile error rather than as a chart that quietly stops returning rows
 const metricName = "runDeathReason" satisfies MetricName;
 
 export const runDeathReasonFrequencyQuery = (sql: SqlClient.SqlClient) => {

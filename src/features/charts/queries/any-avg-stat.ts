@@ -9,12 +9,6 @@ export const anyAvgStatQuery = (sql: SqlClient.SqlClient) => {
     Request: AnyAvgStatArgs,
     Result: AnyCounterData,
     execute: ({ statColumn, statTable, sessionId, solutionsLanguage }) => {
-      // One query shape for both tables; only the FROM clause differs
-      // (run_word_event joins arcade_run_summary to resolve the session).
-      // `Match.exhaustive` makes a third `statTable` literal a compile error
-      // instead of silently falling through to the arcade-run branch.
-      // `sessionAlias` comes from the same arm as `from` so the session filter
-      // can never reference an alias the chosen FROM clause does not define
       const { alias, from, sessionAlias } = Match.value(statTable).pipe(
         Match.when("runWordEvent", () => ({
           alias: sql("rwe"),

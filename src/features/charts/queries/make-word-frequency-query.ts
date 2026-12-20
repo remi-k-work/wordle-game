@@ -8,11 +8,8 @@ import type { Effect } from "effect";
 import type { RowCodec } from "@/features/charts/domain/models";
 import type { MetricName } from "@/features/telemetry/domain/metrics";
 
-// Factory backing openingGuesses + failedWords
 export const makeWordFrequencyQuery =
   (sql: SqlClient.SqlClient) =>
-  // `metricName` is a bound parameter, so it is safe to interpolate; typing it
-  // against the telemetry registry keeps the reader and the writer in step
   <R extends RowCodec>(args: { metricName: MetricName; Result: R }) => {
     const query = SqlSchema.findAll({
       Request: AnyChartArgs,

@@ -9,8 +9,6 @@ export const bestRunTrophyCardQuery = (sql: SqlClient.SqlClient) => {
     Request: BestRunTrophyCardArgs,
     Result: BestRunTrophyCardData,
     execute: ({ whichBestRun, sessionId, solutionsLanguage }) => {
-      // `Match.exhaustive` makes a third `whichBestRun` literal a compile error
-      // instead of silently returning the global run for it
       const sessionFilter = Match.value(whichBestRun).pipe(
         Match.when("personal", () => sql`AND session_id = ${sessionId}`),
         Match.when("global", () => sql``),

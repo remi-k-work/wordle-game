@@ -8,11 +8,8 @@ import type { Effect } from "effect";
 import type { BucketAlias, RowCodec } from "@/features/charts/domain/models";
 import type { MetricName } from "@/features/telemetry/domain/metrics";
 
-// Factory backing timeToSolve, arcadeStreak, guessDistribution
 export const makeHistogramDistributionQuery =
   (sql: SqlClient.SqlClient) =>
-  // `bucketAlias` is interpolated into the statement text (not bound as a
-  // parameter), hence the literal union; `metricName` is a bound parameter
   <R extends RowCodec>(args: { metricName: MetricName; bucketAlias: BucketAlias; Result: R }) => {
     const query = SqlSchema.findAll({
       Request: AnyChartArgs,
