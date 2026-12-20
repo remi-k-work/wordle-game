@@ -11,7 +11,9 @@ import type { Navigate } from "../models";
 const DEBOUNCE_MS = 1000;
 
 const makeNavigateSpy = () => {
-  const spy = vi.fn();
+  // Explicit type parameter mirroring the wrapper's own signature (vitest
+  // require-mock-type-parameters)
+  const spy = vi.fn<(...args: unknown[]) => void>();
   const navigate: Navigate = (...args: unknown[]) => {
     spy(...args);
   };

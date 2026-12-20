@@ -11,7 +11,9 @@ const KEY = "@test/persistedState";
 
 const PersistedState = Schema.Struct({
   id: Schema.String,
-  score: Schema.Number,
+  // `Finite` (not `Number`): a persisted score is a finite domain number, so
+  // NaN/Infinity must not decode (effecttsgo schema-number)
+  score: Schema.Finite,
 });
 type PersistedState = typeof PersistedState.Type;
 
