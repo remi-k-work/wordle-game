@@ -1,44 +1,44 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { formatGuess, speedMultiplierToCategoryEmoji } from "../formatters";
 
 describe("formatters", () => {
   describe("formatGuess", () => {
     it("marks all grey if no letters match", () => {
       const result = formatGuess("APPLE", "BIRDS");
-      expect(result.every((t) => t.color === "grey")).toBe(true);
+      assert.isTrue(result.every((t) => t.color === "grey"));
     });
 
     it("marks green for correct positions", () => {
       const result = formatGuess("APPLE", "AMPLE");
-      expect(result[0].color).toBe("green"); // A
-      expect(result[1].color).toBe("grey"); // M
-      expect(result[2].color).toBe("green"); // P
-      expect(result[3].color).toBe("green"); // L
-      expect(result[4].color).toBe("green"); // E
+      assert.strictEqual(result[0].color, "green"); // A
+      assert.strictEqual(result[1].color, "grey"); // M
+      assert.strictEqual(result[2].color, "green"); // P
+      assert.strictEqual(result[3].color, "green"); // L
+      assert.strictEqual(result[4].color, "green"); // E
     });
 
     it("marks yellow for correct letters in wrong positions", () => {
       const result = formatGuess("APPLE", "PEACH");
-      expect(result[0].color).toBe("yellow"); // P
-      expect(result[1].color).toBe("yellow"); // E
-      expect(result[2].color).toBe("yellow"); // A
-      expect(result[3].color).toBe("grey"); // C
-      expect(result[4].color).toBe("grey"); // H
+      assert.strictEqual(result[0].color, "yellow"); // P
+      assert.strictEqual(result[1].color, "yellow"); // E
+      assert.strictEqual(result[2].color, "yellow"); // A
+      assert.strictEqual(result[3].color, "grey"); // C
+      assert.strictEqual(result[4].color, "grey"); // H
     });
 
     it("handles duplicate letters correctly (Wordle rules)", () => {
       // Secret has one 'A', guess has two. First should be yellow, second grey.
       const result1 = formatGuess("APPLE", "AALAS");
-      expect(result1[0].color).toBe("green"); // A (correct)
-      expect(result1[1].color).toBe("grey"); // A (duplicate, not in word anymore)
+      assert.strictEqual(result1[0].color, "green"); // A (correct)
+      assert.strictEqual(result1[1].color, "grey"); // A (duplicate, not in word anymore)
 
       // Secret has two 'B's, guess has three.
       const result2 = formatGuess("ABBEY", "BABES");
-      expect(result2[0].color).toBe("yellow"); // B (at index 0, exists at 1 or 2)
-      expect(result2[1].color).toBe("yellow"); // A (at index 1, exists at 0)
-      expect(result2[2].color).toBe("green"); // B (at index 2, correct)
-      expect(result2[3].color).toBe("green"); // E (at index 3, correct)
-      expect(result2[4].color).toBe("grey"); // S (at index 4, not in word)
+      assert.strictEqual(result2[0].color, "yellow"); // B (at index 0, exists at 1 or 2)
+      assert.strictEqual(result2[1].color, "yellow"); // A (at index 1, exists at 0)
+      assert.strictEqual(result2[2].color, "green"); // B (at index 2, correct)
+      assert.strictEqual(result2[3].color, "green"); // E (at index 3, correct)
+      assert.strictEqual(result2[4].color, "grey"); // S (at index 4, not in word)
     });
 
     it("prioritizes green over yellow for duplicates: ABBEY vs BABES", () => {
@@ -47,11 +47,11 @@ describe("formatters", () => {
       // Guess:  B A B E S
       // G:      . . B E .  (B at index 2, E at index 3 are green)
       // Y:      B A . . .  (B at index 0 is yellow (matches index 1), A at index 1 is yellow (matches index 0))
-      expect(result[0].color).toBe("yellow"); // B
-      expect(result[1].color).toBe("yellow"); // A
-      expect(result[2].color).toBe("green"); // B
-      expect(result[3].color).toBe("green"); // E
-      expect(result[4].color).toBe("grey"); // S
+      assert.strictEqual(result[0].color, "yellow"); // B
+      assert.strictEqual(result[1].color, "yellow"); // A
+      assert.strictEqual(result[2].color, "green"); // B
+      assert.strictEqual(result[3].color, "green"); // E
+      assert.strictEqual(result[4].color, "grey"); // S
     });
 
     it("handles complex duplicate case: ABBEY vs KEBAB", () => {
@@ -60,24 +60,24 @@ describe("formatters", () => {
       // Guess:  K E B A B
       // G:      . . B . . (B at index 2 is green)
       // Y:      . E . A B (E matches 3, A matches 0, B matches 1)
-      expect(result[0].color).toBe("grey"); // K
-      expect(result[1].color).toBe("yellow"); // E
-      expect(result[2].color).toBe("green"); // B
-      expect(result[3].color).toBe("yellow"); // A
-      expect(result[4].color).toBe("yellow"); // B
+      assert.strictEqual(result[0].color, "grey"); // K
+      assert.strictEqual(result[1].color, "yellow"); // E
+      assert.strictEqual(result[2].color, "green"); // B
+      assert.strictEqual(result[3].color, "yellow"); // A
+      assert.strictEqual(result[4].color, "yellow"); // B
     });
   });
 
   describe("speedMultiplierToCategoryEmoji", () => {
     it("returns the category emoji for known multipliers", () => {
-      expect(speedMultiplierToCategoryEmoji(1.5)).toBe("🚀");
-      expect(speedMultiplierToCategoryEmoji(1.2)).toBe("⚡");
-      expect(speedMultiplierToCategoryEmoji(1)).toBe("⏱️");
-      expect(speedMultiplierToCategoryEmoji(0.8)).toBe("🐌");
+      assert.strictEqual(speedMultiplierToCategoryEmoji(1.5), "🚀");
+      assert.strictEqual(speedMultiplierToCategoryEmoji(1.2), "⚡");
+      assert.strictEqual(speedMultiplierToCategoryEmoji(1), "⏱️");
+      assert.strictEqual(speedMultiplierToCategoryEmoji(0.8), "🐌");
     });
 
     it("falls back for an unknown multiplier", () => {
-      expect(speedMultiplierToCategoryEmoji(2)).toBe("?");
+      assert.strictEqual(speedMultiplierToCategoryEmoji(2), "?");
     });
   });
 });

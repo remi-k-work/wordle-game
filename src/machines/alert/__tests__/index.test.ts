@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { alertMachine } from "@/machines/alert";
 import { hangLogic, withActor } from "@/lib/__tests__/machine-harness";
@@ -15,10 +15,10 @@ describe("alertMachine", () => {
     withActor(alertMachine, ({ send, snapshot }) =>
       Effect.gen(function* () {
         yield* send({ type: "opened", alertType: "forfeit-run" });
-        expect(snapshot().matches("forfeit-run")).toBe(true);
+        assert.isTrue(snapshot().matches("forfeit-run"));
 
         yield* send({ type: "cancelled" });
-        expect(snapshot().matches("closed")).toBe(true);
+        assert.isTrue(snapshot().matches("closed"));
       })
     )
   );
@@ -29,7 +29,7 @@ describe("alertMachine", () => {
         yield* send({ type: "opened", alertType: "forfeit-run" });
         yield* send({ type: "okayed", onOkayed: () => undefined });
 
-        expect(snapshot().matches("submitting")).toBe(true);
+        assert.isTrue(snapshot().matches("submitting"));
       })
     )
   );
@@ -43,7 +43,7 @@ describe("alertMachine", () => {
         yield* send({ type: "okayed", onOkayed: () => void ran.push("okayed") });
         yield* waitFor((current) => current.matches("closed"));
 
-        expect(ran).toEqual(["okayed"]);
+        assert.deepEqual(ran, ["okayed"]);
       })
     )
   );
@@ -55,7 +55,7 @@ describe("alertMachine", () => {
         yield* send({ type: "okayed", onOkayed: () => Promise.reject(new Error("boom")) });
         yield* waitFor((current) => current.matches("closed"));
 
-        expect(snapshot().matches("closed")).toBe(true);
+        assert.isTrue(snapshot().matches("closed"));
       })
     )
   );

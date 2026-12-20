@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, HashSet, Layer, Metric, Option, Tracer } from "effect";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
 import { metrics } from "@/features/telemetry/domain/metrics";
@@ -84,23 +84,23 @@ describe("TelemetryTracker", () => {
         const snapshots = yield* Metric.snapshot;
 
         // The machine increments `currentTurn` on submit, so turn 3 means two guesses
-        expect(histogramSum(snapshots, metrics.guessesToWin.id)).toBe(2);
-        expect(histogramSum(snapshots, metrics.timeToSolve.id)).toBe(42);
-        expect(counterCount(snapshots, metrics.gamesPlayed.id)).toBe(1);
-        expect(counterCount(snapshots, metrics.perfectGames.id)).toBeUndefined();
+        assert.strictEqual(histogramSum(snapshots, metrics.guessesToWin.id), 2);
+        assert.strictEqual(histogramSum(snapshots, metrics.timeToSolve.id), 42);
+        assert.strictEqual(counterCount(snapshots, metrics.gamesPlayed.id), 1);
+        assert.isUndefined(counterCount(snapshots, metrics.perfectGames.id));
 
         // Every metric carries the caller's attributes
-        expect(snapshotById(snapshots, metrics.gamesPlayed.id)?.attributes).toStrictEqual({
+        assert.deepStrictEqual(snapshotById(snapshots, metrics.gamesPlayed.id)?.attributes, {
           sessionId: SESSION_ID,
           solutionsLanguage: "En",
         });
 
         const span = spans.find((captured) => captured.name === SPAN_LOG_WORD_WON);
-        expect(span?.attributes.get("runId")).toBe(RUN_ID);
-        expect(span?.attributes.get("solutionsLanguage")).toBe("En");
-        expect(span?.attributes.get("theSecretWord")).toBe("APPLE");
-        expect(span?.attributes.get("guessedTurn")).toBe(2);
-        expect(span?.attributes.get("timeSeconds")).toBe(42);
+        assert.strictEqual(span?.attributes.get("runId"), RUN_ID);
+        assert.strictEqual(span?.attributes.get("solutionsLanguage"), "En");
+        assert.strictEqual(span?.attributes.get("theSecretWord"), "APPLE");
+        assert.strictEqual(span?.attributes.get("guessedTurn"), 2);
+        assert.strictEqual(span?.attributes.get("timeSeconds"), 42);
       })
     )
   );
@@ -112,21 +112,21 @@ describe("TelemetryTracker", () => {
 
         // Without a run id, neither metrics nor the completion span are emitted
         yield* tracker.trackForfeitedRun(attributes, { ...runSession, runId: Option.none() }, wordChallenge);
-        expect(yield* Metric.snapshot).toHaveLength(0);
-        expect(spans).toHaveLength(0);
+        assert.lengthOf(yield* Metric.snapshot, 0);
+        assert.lengthOf(spans, 0);
 
         yield* tracker.trackForfeitedRun(attributes, runSession, wordChallenge);
         const snapshots = yield* Metric.snapshot;
 
-        expect(histogramSum(snapshots, metrics.arcadeRunLength.id)).toBe(3);
-        expect(frequencyCount(snapshots, metrics.runDeathReason.id, "Forfeit")).toBe(1);
+        assert.strictEqual(histogramSum(snapshots, metrics.arcadeRunLength.id), 3);
+        assert.strictEqual(frequencyCount(snapshots, metrics.runDeathReason.id, "Forfeit"), 1);
 
         const span = spans.find((captured) => captured.name === SPAN_LOG_RUN_COMPLETED);
-        expect(span?.attributes.get("sessionId")).toBe(SESSION_ID);
-        expect(span?.attributes.get("deathReason")).toBe("Forfeit");
-        expect(span?.attributes.get("failedOnWord")).toBe("N/A");
-        expect(span?.attributes.get("finalScore")).toBe(42);
-        expect(span?.attributes.get("finalStreak")).toBe(3);
+        assert.strictEqual(span?.attributes.get("sessionId"), SESSION_ID);
+        assert.strictEqual(span?.attributes.get("deathReason"), "Forfeit");
+        assert.strictEqual(span?.attributes.get("failedOnWord"), "N/A");
+        assert.strictEqual(span?.attributes.get("finalScore"), 42);
+        assert.strictEqual(span?.attributes.get("finalStreak"), 3);
       })
     )
   );
@@ -141,9 +141,9 @@ describe("TelemetryTracker", () => {
 
         const snapshots = yield* Metric.snapshot;
 
-        expect(counterCount(snapshots, metrics.invalidGuesses.id)).toBe(1);
-        expect(counterCount(snapshots, metrics.validGuesses.id)).toBe(1);
-        expect(frequencyCount(snapshots, metrics.openingGuesses.id, "CRANE")).toBe(1);
+        assert.strictEqual(counterCount(snapshots, metrics.invalidGuesses.id), 1);
+        assert.strictEqual(counterCount(snapshots, metrics.validGuesses.id), 1);
+        assert.strictEqual(frequencyCount(snapshots, metrics.openingGuesses.id, "CRANE"), 1);
       })
     )
   );

@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { TestClock } from "effect/testing";
@@ -44,10 +44,10 @@ describe("wordChallengeMachine", () => {
         yield* setupWord(send, "ZZZZZ");
 
         yield* send({ type: "keyPressed", pressedKey: "ENTER" });
-        expect(snapshot().matches("rejected")).toBe(true);
+        assert.isTrue(snapshot().matches("rejected"));
 
         yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.rejectedDuration);
-        expect(snapshot().matches("typing")).toBe(true);
+        assert.isTrue(snapshot().matches("typing"));
       })
     );
   });
@@ -60,13 +60,14 @@ describe("wordChallengeMachine", () => {
 
         yield* send({ type: "keyPressed", pressedKey: "ENTER" });
         const current = snapshot();
-        expect(current.matches("revealing")).toBe(true);
-        expect(current.context.wordleGuesses).toEqual(["APPLE"]);
-        expect(current.context.currentGuessWord).toBe("");
+        assert.isTrue(current.matches("revealing"));
+        assert.deepEqual(current.context.wordleGuesses, ["APPLE"]);
+        assert.strictEqual(current.context.currentGuessWord, "");
 
         yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.revealDuration);
-        expect(snapshot().matches("wordWon")).toBe(true);
-        expect(runSessionEvents).toEqual([expect.objectContaining({ type: "wordWon" })]);
+        assert.isTrue(snapshot().matches("wordWon"));
+        assert.lengthOf(runSessionEvents, 1);
+        assert.strictEqual(runSessionEvents[0].type, "wordWon");
       })
     );
   });
@@ -88,8 +89,8 @@ describe("wordChallengeMachine", () => {
           yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.revealDuration);
         }
 
-        expect(snapshot().matches("wordLost")).toBe(true);
-        expect(runSessionEvents).toEqual([{ type: "wordLost" }]);
+        assert.isTrue(snapshot().matches("wordLost"));
+        assert.deepEqual(runSessionEvents, [{ type: "wordLost" }]);
       })
     );
   });
@@ -105,7 +106,7 @@ describe("wordChallengeMachine", () => {
         yield* send({ type: "keyPressed", pressedKey: "B" });
         yield* send({ type: "keyPressed", pressedKey: "c" });
 
-        expect(snapshot().context.currentGuessWord).toBe("C");
+        assert.strictEqual(snapshot().context.currentGuessWord, "C");
       })
     );
   });
@@ -122,10 +123,10 @@ describe("wordChallengeMachine", () => {
         }
         yield* send({ type: "keyPressed", pressedKey: "ENTER" });
         yield* TestClock.adjust(WORD_CHALLENGE_DELAYS.revealDuration);
-        expect(snapshot().matches("typing")).toBe(true);
+        assert.isTrue(snapshot().matches("typing"));
 
         yield* send({ type: "keyPressed", pressedKey: "q" });
-        expect(snapshot().context.currentGuessWord).toBe("");
+        assert.strictEqual(snapshot().context.currentGuessWord, "");
       })
     );
   });
@@ -139,14 +140,14 @@ describe("wordChallengeMachine", () => {
         yield* send({ type: "blockedLettersChanged", blockedLetters: ["A"] });
         yield* send({ type: "secretWordPicked", theSecretWord: "BANAN" });
         yield* send({ type: "keyPressed", pressedKey: "a" });
-        expect(snapshot().context.currentGuessWord).toBe("A");
+        assert.strictEqual(snapshot().context.currentGuessWord, "A");
 
         yield* send({ type: "blockedLettersChanged", blockedLetters: ["B"] });
         yield* send({ type: "solutionsLanguageChanged" });
         yield* send({ type: "gameDataLoaded", dictionary });
         yield* send({ type: "secretWordPicked", theSecretWord: "APPLE" });
         yield* send({ type: "keyPressed", pressedKey: "b" });
-        expect(snapshot().context.currentGuessWord).toBe("B");
+        assert.strictEqual(snapshot().context.currentGuessWord, "B");
       })
     );
   });

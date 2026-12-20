@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it, vi } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { withActor } from "@/lib/__tests__/machine-harness";
@@ -10,27 +10,27 @@ import type { Navigate } from "../models";
 
 const DEBOUNCE_MS = 1000;
 
-const makeNavigateSpy = () => {
-  // Explicit type parameter mirroring the wrapper's own signature (vitest
-  // require-mock-type-parameters)
-  const spy = vi.fn<(...args: unknown[]) => void>();
+// Records every navigate call's arguments so the debounce assertions can check
+// whether — and with what — navigation fired, without a vitest mock
+const makeNavigateRecorder = () => {
+  const calls: unknown[][] = [];
   const navigate: Navigate = (...args: unknown[]) => {
-    spy(...args);
+    calls.push(args);
   };
-  return { spy, navigate };
+  return { calls, navigate };
 };
 
 describe("browseChartsMachine", () => {
   it.effect("syncs URL state into context while remaining idle", () =>
     withActor(browseChartsMachine, (h) =>
       Effect.gen(function* () {
-        const { spy, navigate } = makeNavigateSpy();
+        const { calls, navigate } = makeNavigateRecorder();
 
         yield* h.send({ type: "urlSynced", browseCharts: { sl: "Pl" }, navigate });
 
-        expect(h.snapshot().matches("idle")).toBe(true);
-        expect(h.snapshot().context.sl).toBe("Pl");
-        expect(spy).not.toHaveBeenCalled();
+        assert.isTrue(h.snapshot().matches("idle"));
+        assert.strictEqual(h.snapshot().context.sl, "Pl");
+        assert.lengthOf(calls, 0);
       })
     )
   );
@@ -38,23 +38,23 @@ describe("browseChartsMachine", () => {
   it.effect("debounces solutionsLanguageChanged before navigating to High Score", () =>
     withActor(browseChartsMachine, (h) =>
       Effect.gen(function* () {
-        const { spy, navigate } = makeNavigateSpy();
+        const { calls, navigate } = makeNavigateRecorder();
 
         yield* h.send({ type: "urlSynced", browseCharts: { sl: "En" }, navigate });
         yield* h.send({ type: "solutionsLanguageChanged", solutionsLanguage: "Pl" });
 
-        expect(h.snapshot().matches("debouncing")).toBe(true);
-        expect(h.snapshot().context.sl).toBe("Pl");
+        assert.isTrue(h.snapshot().matches("debouncing"));
+        assert.strictEqual(h.snapshot().context.sl, "Pl");
 
         yield* TestClock.adjust(DEBOUNCE_MS - 1);
-        expect(h.snapshot().matches("debouncing")).toBe(true);
-        expect(spy).not.toHaveBeenCalled();
+        assert.isTrue(h.snapshot().matches("debouncing"));
+        assert.lengthOf(calls, 0);
 
         yield* TestClock.adjust(1);
         yield* h.waitFor((s) => s.matches("idle"));
 
-        expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy).toHaveBeenCalledWith("/high-score", { sl: "Pl" });
+        assert.lengthOf(calls, 1);
+        assert.deepStrictEqual(calls[0], ["/high-score", { sl: "Pl" }]);
       })
     )
   );
@@ -62,25 +62,25 @@ describe("browseChartsMachine", () => {
   it.effect("resets the debounce timer when solutionsLanguageChanged arrives repeatedly", () =>
     withActor(browseChartsMachine, (h) =>
       Effect.gen(function* () {
-        const { spy, navigate } = makeNavigateSpy();
+        const { calls, navigate } = makeNavigateRecorder();
 
         yield* h.send({ type: "urlSynced", browseCharts: { sl: "En" }, navigate });
         yield* h.send({ type: "solutionsLanguageChanged", solutionsLanguage: "Pl" });
 
         yield* TestClock.adjust(600);
-        expect(spy).not.toHaveBeenCalled();
+        assert.lengthOf(calls, 0);
 
         // A second change resets the 1000ms debounce window
         yield* h.send({ type: "solutionsLanguageChanged", solutionsLanguage: "En" });
         yield* TestClock.adjust(600);
-        expect(h.snapshot().matches("debouncing")).toBe(true);
-        expect(spy).not.toHaveBeenCalled();
+        assert.isTrue(h.snapshot().matches("debouncing"));
+        assert.lengthOf(calls, 0);
 
         yield* TestClock.adjust(400);
         yield* h.waitFor((s) => s.matches("idle"));
 
-        expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy).toHaveBeenCalledWith("/high-score", { sl: "En" });
+        assert.lengthOf(calls, 1);
+        assert.deepStrictEqual(calls[0], ["/high-score", { sl: "En" }]);
       })
     )
   );
@@ -88,20 +88,20 @@ describe("browseChartsMachine", () => {
   it.effect("cancels pending debounced navigation when urlSynced arrives", () =>
     withActor(browseChartsMachine, (h) =>
       Effect.gen(function* () {
-        const { spy, navigate } = makeNavigateSpy();
+        const { calls, navigate } = makeNavigateRecorder();
 
         yield* h.send({ type: "urlSynced", browseCharts: { sl: "En" }, navigate });
         yield* h.send({ type: "solutionsLanguageChanged", solutionsLanguage: "Pl" });
-        expect(h.snapshot().matches("debouncing")).toBe(true);
+        assert.isTrue(h.snapshot().matches("debouncing"));
 
         yield* TestClock.adjust(500);
         yield* h.send({ type: "urlSynced", browseCharts: { sl: "En" }, navigate });
-        expect(h.snapshot().matches("idle")).toBe(true);
-        expect(h.snapshot().context.sl).toBe("En");
+        assert.isTrue(h.snapshot().matches("idle"));
+        assert.strictEqual(h.snapshot().context.sl, "En");
 
         // Advancing past the original debounce window must not fire stale navigation
         yield* TestClock.adjust(DEBOUNCE_MS);
-        expect(spy).not.toHaveBeenCalled();
+        assert.lengthOf(calls, 0);
       })
     )
   );

@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { makeGameSettingsMachine } from "@/features/settings/machines/game-settings";
 import { withActor } from "@/lib/__tests__/machine-harness";
@@ -18,8 +18,8 @@ describe("gameSettingsMachine", () => {
         Effect.gen(function* () {
           yield* send({ type: "solutionsLanguageToggled" });
 
-          expect(snapshot().context.solutionsLanguage).toBe("Pl");
-          expect(calls).toEqual(["applySolutionsLanguage:Pl"]);
+          assert.strictEqual(snapshot().context.solutionsLanguage, "Pl");
+          assert.deepEqual(calls, ["applySolutionsLanguage:Pl"]);
         }),
       { input: INITIAL_GAME_SETTINGS }
     );
@@ -36,7 +36,7 @@ describe("gameSettingsMachine", () => {
           yield* send({ type: "voiceRateChanged", voiceRate: 0 });
           yield* send({ type: "voicePitchChanged", voicePitch: 9 });
 
-          expect(snapshot().context).toMatchObject({ voiceVolume: 1, voiceRate: 0.5, voicePitch: 1.5 });
+          assert.containsSubset(snapshot().context, { voiceVolume: 1, voiceRate: 0.5, voicePitch: 1.5 });
         }),
       { input: INITIAL_GAME_SETTINGS }
     );

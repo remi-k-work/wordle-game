@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
 import { GameContent } from "@/features/game/services/game-content";
 
@@ -9,13 +9,13 @@ describe("GameContent.layer", () => {
     Effect.gen(function* () {
       const content = yield* GameContent;
 
-      expect(content.solutions("En")).toContain("ABACK");
-      expect(content.solutions("Pl")).toContain("ABAJA");
-      expect(HashSet.size(content.dictionary("En"))).toBeGreaterThan(10000);
-      expect(HashSet.has(content.dictionary("En"), "ABACK")).toBe(true);
-      expect(content.keypad("En")).toStrictEqual("ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""));
-      expect(Option.isSome(content.definition("ABACK", "En"))).toBe(true);
-      expect(content.definition("ABACK", "Pl")).toStrictEqual(Option.none());
+      assert.include(content.solutions("En"), "ABACK");
+      assert.include(content.solutions("Pl"), "ABAJA");
+      assert.isAbove(HashSet.size(content.dictionary("En")), 10000);
+      assert.isTrue(HashSet.has(content.dictionary("En"), "ABACK"));
+      assert.deepStrictEqual(content.keypad("En"), "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""));
+      assert.isTrue(Option.isSome(content.definition("ABACK", "En")));
+      assert.deepStrictEqual(content.definition("ABACK", "Pl"), Option.none());
     }).pipe(Effect.provide(GameContent.layer))
   );
 });

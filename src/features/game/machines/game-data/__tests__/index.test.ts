@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, HashSet, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { TestClock } from "effect/testing";
@@ -73,8 +73,8 @@ describe("gameDataMachine", () => {
         Effect.gen(function* () {
           yield* waitFor((current) => current.matches("ready"));
 
-          expect(Option.isSome(snapshot().context.solutions)).toBe(true);
-          expect(loadedEvents).toEqual(["some"]);
+          assert.isTrue(Option.isSome(snapshot().context.solutions));
+          assert.deepEqual(loadedEvents, ["some"]);
         }),
       { layer: makeRpcLayer() }
     );
@@ -90,7 +90,7 @@ describe("gameDataMachine", () => {
           yield* send({ type: "nextWordRequested" });
           yield* waitFor((current) => current.matches("ready") && chosenWords.length > 0);
 
-          expect(chosenWords).toEqual(["APPLE"]);
+          assert.deepEqual(chosenWords, ["APPLE"]);
         }),
       { layer: makeRpcLayer() }
     );
@@ -108,7 +108,7 @@ describe("gameDataMachine", () => {
           yield* send({ type: "solutionsLanguageChanged", solutionsLanguage: "Pl" });
           yield* waitFor((current) => current.matches("ready") && loadLanguages.length >= 2);
 
-          expect(loadLanguages).toEqual(["En", "Pl"]);
+          assert.deepEqual(loadLanguages, ["En", "Pl"]);
         }),
       {
         layer: makeRpcLayer({
@@ -130,12 +130,12 @@ describe("gameDataMachine", () => {
         Effect.gen(function* () {
           // Failure remembers which operation failed, so the retry can re-enter it
           yield* waitFor((current) => current.matches("failure"));
-          expect(snapshot().matches("failure")).toBe(true);
+          assert.isTrue(snapshot().matches("failure"));
 
           yield* send({ type: "retryRequested" });
           yield* waitFor((current) => current.matches("ready"));
 
-          expect(snapshot().matches("ready")).toBe(true);
+          assert.isTrue(snapshot().matches("ready"));
         }),
       {
         layer: makeRpcLayer({
@@ -159,7 +159,7 @@ describe("gameDataMachine", () => {
           yield* send({ type: "nextWordRequested" });
           yield* waitFor((current) => current.matches("failure"));
 
-          expect(snapshot().matches("failure")).toBe(true);
+          assert.isTrue(snapshot().matches("failure"));
         }),
       {
         layer: makeRpcLayer({
@@ -182,13 +182,13 @@ describe("gameDataMachine", () => {
 
           yield* send({ type: "nextWordRequested" });
           yield* waitFor((current) => current.matches("failure"));
-          expect(snapshot().matches("failure")).toBe(true);
+          assert.isTrue(snapshot().matches("failure"));
 
           // The retry re-enters selection, not loading: the dictionary is still good
           yield* send({ type: "retryRequested" });
           yield* waitFor((current) => current.matches("ready") && chosenWords.length > 0);
 
-          expect(chosenWords).toEqual(["APPLE"]);
+          assert.deepEqual(chosenWords, ["APPLE"]);
         }),
       { layer: makeRpcLayer() }
     );
@@ -203,7 +203,7 @@ describe("gameDataMachine", () => {
           yield* TestClock.adjust(GAME_DATA_TIMEOUT_MS);
           yield* waitFor((current) => current.matches("failure"));
 
-          expect(snapshot().matches("failure")).toBe(true);
+          assert.isTrue(snapshot().matches("failure"));
         }),
       {
         layer: makeRpcLayer({

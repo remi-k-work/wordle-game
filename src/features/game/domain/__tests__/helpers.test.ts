@@ -1,26 +1,26 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
 import { pickStrongerColor } from "../helpers";
 
 describe("helpers", () => {
   describe("pickStrongerColor", () => {
     it("prefers green over yellow", () => {
-      expect(pickStrongerColor(Option.some("yellow"), "green")).toBe("green");
-      expect(pickStrongerColor(Option.some("green"), "yellow")).toBe("green");
+      assert.strictEqual(pickStrongerColor(Option.some("yellow"), "green"), "green");
+      assert.strictEqual(pickStrongerColor(Option.some("green"), "yellow"), "green");
     });
 
     it("prefers yellow over grey", () => {
-      expect(pickStrongerColor(Option.some("grey"), "yellow")).toBe("yellow");
-      expect(pickStrongerColor(Option.some("yellow"), "grey")).toBe("yellow");
+      assert.strictEqual(pickStrongerColor(Option.some("grey"), "yellow"), "yellow");
+      assert.strictEqual(pickStrongerColor(Option.some("yellow"), "grey"), "yellow");
     });
 
     it("prefers red over everything", () => {
-      expect(pickStrongerColor(Option.some("green"), "red")).toBe("red");
+      assert.strictEqual(pickStrongerColor(Option.some("green"), "red"), "red");
     });
 
     it("handles initial absence (Option.none)", () => {
-      expect(pickStrongerColor(Option.none(), "grey")).toBe("grey");
-      expect(pickStrongerColor(Option.none(), "green")).toBe("green");
+      assert.strictEqual(pickStrongerColor(Option.none(), "grey"), "grey");
+      assert.strictEqual(pickStrongerColor(Option.none(), "green"), "green");
     });
   });
 });

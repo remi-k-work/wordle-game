@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { makeRunSessionMachine } from "@/features/game/machines/run-session";
@@ -47,7 +47,7 @@ describe("runSessionMachine", () => {
       machine,
       ({ snapshot }) =>
         Effect.sync(() => {
-          expect(snapshot().matches({ active: "betweenWords" })).toBe(true);
+          assert.isTrue(snapshot().matches({ active: "betweenWords" }));
         }),
       { input: activeRun }
     );
@@ -59,7 +59,7 @@ describe("runSessionMachine", () => {
       machine,
       ({ snapshot }) =>
         Effect.sync(() => {
-          expect(snapshot().matches("inactive")).toBe(true);
+          assert.isTrue(snapshot().matches("inactive"));
         }),
       { input: INITIAL_RUN_SESSION() }
     );
@@ -85,10 +85,10 @@ describe("runSessionMachine", () => {
 
           yield* send({ type: "newRunStarted" });
           const current = snapshot();
-          expect(current.matches({ active: "playing" })).toBe(true);
-          expect(Option.isSome(current.context.runId)).toBe(true);
-          expect(Option.isNone(yield* Atom.get(runResult))).toBe(true);
-          expect(commandCalls).toEqual(["requestNextWord"]);
+          assert.isTrue(current.matches({ active: "playing" }));
+          assert.isTrue(Option.isSome(current.context.runId));
+          assert.isTrue(Option.isNone(yield* Atom.get(runResult)));
+          assert.deepEqual(commandCalls, ["requestNextWord"]);
         }),
       { input: INITIAL_RUN_SESSION() }
     );
@@ -102,12 +102,12 @@ describe("runSessionMachine", () => {
         Effect.gen(function* () {
           // between words -> a word is now in progress
           yield* send({ type: "nextWordRequested" });
-          expect(snapshot().matches({ active: "playing" })).toBe(true);
+          assert.isTrue(snapshot().matches({ active: "playing" }));
 
           // a second request while a word is in progress is impossible and ignored
           yield* send({ type: "nextWordRequested" });
-          expect(snapshot().matches({ active: "playing" })).toBe(true);
-          expect(commandCalls).toEqual(["requestNextWord"]);
+          assert.isTrue(snapshot().matches({ active: "playing" }));
+          assert.deepEqual(commandCalls, ["requestNextWord"]);
         }),
       { input: activeRun }
     );
@@ -123,10 +123,10 @@ describe("runSessionMachine", () => {
 
           yield* send({ type: "wordWon", wordScore });
           const current = snapshot();
-          expect(current.matches({ active: "betweenWords" })).toBe(true);
-          expect(current.context.runScore).toBe(900);
-          expect(current.context.streak).toBe(3);
-          expect(commandCalls).toEqual(["requestNextWord", "endPuzzle"]);
+          assert.isTrue(current.matches({ active: "betweenWords" }));
+          assert.strictEqual(current.context.runScore, 900);
+          assert.strictEqual(current.context.streak, 3);
+          assert.deepEqual(commandCalls, ["requestNextWord", "endPuzzle"]);
         }),
       { input: { ...activeRun, runScore: 100, streak: 2 } }
     );
@@ -141,10 +141,13 @@ describe("runSessionMachine", () => {
           yield* send({ type: "nextWordRequested" });
 
           yield* send({ type: "wordLost" });
-          expect(snapshot().matches("inactive")).toBe(true);
-          expect(commandCalls).toEqual(["requestNextWord", "endPuzzle"]);
-          expect(highScoreEvents).toEqual([{ type: "runFinished", runScore: 0, streak: 0, solutionsLanguage: "En" }]);
-          expect(Option.map(yield* Atom.get(runResult), (r) => r.deathReason)).toEqual(Option.some("Guesses"));
+          assert.isTrue(snapshot().matches("inactive"));
+          assert.deepEqual(commandCalls, ["requestNextWord", "endPuzzle"]);
+          assert.deepEqual(highScoreEvents, [{ type: "runFinished", runScore: 0, streak: 0, solutionsLanguage: "En" }]);
+          assert.deepEqual(
+            Option.map(yield* Atom.get(runResult), (r) => r.deathReason),
+            Option.some("Guesses")
+          );
         }),
       { input: activeRun }
     );
@@ -159,10 +162,13 @@ describe("runSessionMachine", () => {
           yield* send({ type: "nextWordRequested" });
 
           yield* send({ type: "runForfeited", wordChallenge: INITIAL_WORD_CHALLENGE() });
-          expect(snapshot().matches("inactive")).toBe(true);
-          expect(commandCalls).toEqual(["requestNextWord", "forfeitRun"]);
-          expect(highScoreEvents).toEqual([{ type: "runFinished", runScore: 0, streak: 0, solutionsLanguage: "En" }]);
-          expect(Option.map(yield* Atom.get(runResult), (r) => r.deathReason)).toEqual(Option.some("Forfeit"));
+          assert.isTrue(snapshot().matches("inactive"));
+          assert.deepEqual(commandCalls, ["requestNextWord", "forfeitRun"]);
+          assert.deepEqual(highScoreEvents, [{ type: "runFinished", runScore: 0, streak: 0, solutionsLanguage: "En" }]);
+          assert.deepEqual(
+            Option.map(yield* Atom.get(runResult), (r) => r.deathReason),
+            Option.some("Forfeit")
+          );
         }),
       { input: activeRun }
     );
@@ -177,7 +183,7 @@ describe("runSessionMachine", () => {
           yield* send({ type: "nextWordRequested" });
 
           yield* send({ type: "solutionsLanguageChanged" });
-          expect(snapshot().matches("inactive")).toBe(true);
+          assert.isTrue(snapshot().matches("inactive"));
         }),
       { input: activeRun }
     );
@@ -191,12 +197,12 @@ describe("runSessionMachine", () => {
         Effect.gen(function* () {
           // The word ended while the hack was applying: the run still owns the charge
           yield* send({ type: "runScoreSpent", amount: 120 });
-          expect(snapshot().context.runScore).toBe(380);
+          assert.strictEqual(snapshot().context.runScore, 380);
 
           // In progress charges behave the same
           yield* send({ type: "nextWordRequested" });
           yield* send({ type: "runScoreSpent", amount: 120 });
-          expect(snapshot().context.runScore).toBe(260);
+          assert.strictEqual(snapshot().context.runScore, 260);
         }),
       { input: { ...activeRun, runScore: 500 } }
     );
@@ -210,8 +216,8 @@ describe("runSessionMachine", () => {
         Effect.gen(function* () {
           yield* send({ type: "runScoreSpent", amount: 120 });
 
-          expect(snapshot().matches("inactive")).toBe(true);
-          expect(snapshot().context.runScore).toBe(500);
+          assert.isTrue(snapshot().matches("inactive"));
+          assert.strictEqual(snapshot().context.runScore, 500);
         }),
       { input: { ...INITIAL_RUN_SESSION(), runScore: 500 } }
     );

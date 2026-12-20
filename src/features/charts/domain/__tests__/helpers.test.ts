@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { cumulativeToDistribution } from "../helpers";
 
 describe("cumulativeToDistribution", () => {
@@ -26,8 +26,14 @@ describe("cumulativeToDistribution", () => {
       global,
     }));
 
-    expect(result.map((r) => r.personal)).toEqual([0, 1, 0, 0, 0, 0, 0]);
-    expect(result.map((r) => r.global)).toEqual([3, 6, 1, 1, 3, 2, 0]);
+    assert.deepEqual(
+      result.map((r) => r.personal),
+      [0, 1, 0, 0, 0, 0, 0]
+    );
+    assert.deepEqual(
+      result.map((r) => r.global),
+      [3, 6, 1, 1, 3, 2, 0]
+    );
   });
 
   it("uses the trailing row as the percentage denominator", () => {
@@ -37,15 +43,21 @@ describe("cumulativeToDistribution", () => {
     }));
 
     // global total = 16 (from the trailing row), personal total = 1.
-    expect(result.map((r) => r.personalPct)).toEqual([0, 100, 0, 0, 0, 0, 0]);
-    expect(result.map((r) => r.globalPct)).toEqual([19, 38, 6, 6, 19, 13, 0]);
+    assert.deepEqual(
+      result.map((r) => r.personalPct),
+      [0, 100, 0, 0, 0, 0, 0]
+    );
+    assert.deepEqual(
+      result.map((r) => r.globalPct),
+      [19, 38, 6, 6, 19, 13, 0]
+    );
   });
 
   it("preserves the trailing NULL row so callers can filter or render it", () => {
     const result = cumulativeToDistribution(rows, (row) => ({ turn: row.turn }));
 
-    expect(result.length).toBe(7);
-    expect(result[result.length - 1].turn).toBeNull();
+    assert.strictEqual(result.length, 7);
+    assert.isNull(result[result.length - 1].turn);
   });
 
   it("hiding the NULL row after derivation keeps percentages intact (A3 consumer contract)", () => {
@@ -57,10 +69,13 @@ describe("cumulativeToDistribution", () => {
       globalPct,
     })).filter((row) => row.turn !== null);
 
-    expect(result.length).toBe(6);
-    expect(result.every((r) => r.turn !== null)).toBe(true);
+    assert.strictEqual(result.length, 6);
+    assert.isTrue(result.every((r) => r.turn !== null));
     // percentages were already computed against the trailing row's totals
-    expect(result.map((r) => r.globalPct)).toEqual([19, 38, 6, 6, 19, 13]);
+    assert.deepEqual(
+      result.map((r) => r.globalPct),
+      [19, 38, 6, 6, 19, 13]
+    );
   });
 
   // Typed (not a bare `[]`) so the empty-input case below infers the same row
@@ -71,6 +86,6 @@ describe("cumulativeToDistribution", () => {
     const result = cumulativeToDistribution(emptyRows, (row) => ({
       turn: row.turn,
     }));
-    expect(result).toEqual([]);
+    assert.deepEqual(result, []);
   });
 });

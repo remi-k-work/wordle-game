@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { PgContainer } from "./_pg-container";
@@ -53,10 +53,13 @@ describe("opening-guesses frequency e2e", () => {
         // global(A+B)=2. BLIMP lives only in the En row → filtered out entirely.
         // Order: both have personal>0 (rank 1); global ties at 2; tie-break by
         // personal DESC → GRAMY(2) before ASTRA(1); then word ASC.
-        expect(rows.map((r) => ({ word: r.word, personal: r.personal, global: r.global }))).toEqual([
-          { word: "GRAMY", personal: 2, global: 2 },
-          { word: "ASTRA", personal: 1, global: 2 },
-        ]);
+        assert.deepEqual(
+          rows.map((r) => ({ word: r.word, personal: r.personal, global: r.global })),
+          [
+            { word: "GRAMY", personal: 2, global: 2 },
+            { word: "ASTRA", personal: 1, global: 2 },
+          ]
+        );
       })
     );
 
@@ -68,10 +71,13 @@ describe("opening-guesses frequency e2e", () => {
         // Session B emitted ASTRA only; GRAMY is global-only with personal=0.
         const rows = yield* openingGuessesFrequencyQuery(sql)(makeRequest(SESSION_B));
 
-        expect(rows.map((r) => ({ word: r.word, personal: r.personal, global: r.global }))).toEqual([
-          { word: "ASTRA", personal: 1, global: 2 },
-          { word: "GRAMY", personal: 0, global: 2 },
-        ]);
+        assert.deepEqual(
+          rows.map((r) => ({ word: r.word, personal: r.personal, global: r.global })),
+          [
+            { word: "ASTRA", personal: 1, global: 2 },
+            { word: "GRAMY", personal: 0, global: 2 },
+          ]
+        );
       })
     );
   });

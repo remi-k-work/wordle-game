@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { modalMachine } from "@/machines/modal";
 import { withActor } from "@/lib/__tests__/machine-harness";
@@ -9,13 +9,13 @@ describe("modalMachine", () => {
     withActor(modalMachine, ({ send, snapshot }) =>
       Effect.gen(function* () {
         yield* send({ type: "opened", modalType: "help" });
-        expect(snapshot().matches("help")).toBe(true);
+        assert.isTrue(snapshot().matches("help"));
 
         yield* send({ type: "opened", modalType: "status" });
-        expect(snapshot().matches("status")).toBe(true);
+        assert.isTrue(snapshot().matches("status"));
 
         yield* send({ type: "closed" });
-        expect(snapshot().matches("closed")).toBe(true);
+        assert.isTrue(snapshot().matches("closed"));
       })
     )
   );
@@ -26,7 +26,7 @@ describe("modalMachine", () => {
         yield* send({ type: "opened", modalType: "high-score" });
         yield* send({ type: "opened", modalType: "override-hack" });
 
-        expect(snapshot().matches("override-hack")).toBe(true);
+        assert.isTrue(snapshot().matches("override-hack"));
       })
     )
   );

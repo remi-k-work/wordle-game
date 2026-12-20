@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Cause, Effect, Exit, Fiber, Logger, Option } from "effect";
 import { withAiFallback, AiSwitch } from "../helpers.server";
 
@@ -13,7 +13,7 @@ describe("withAiFallback", () => {
     Effect.gen(function* () {
       const result = yield* withAiFallback(Effect.fail("AiProviderError"), Effect.succeedNone);
 
-      expect(result).toStrictEqual(Option.none());
+      assert.deepStrictEqual(result, Option.none());
     })
   );
 
@@ -21,7 +21,7 @@ describe("withAiFallback", () => {
     Effect.gen(function* () {
       const result = yield* withAiFallback(Effect.die(new Error("unexpected defect")), Effect.succeedNone);
 
-      expect(result).toStrictEqual(Option.none());
+      assert.deepStrictEqual(result, Option.none());
     })
   );
 
@@ -29,7 +29,7 @@ describe("withAiFallback", () => {
     Effect.gen(function* () {
       const result = yield* withAiFallback(Effect.succeedSome("a perfectly good riddle"), Effect.succeedNone);
 
-      expect(result).toStrictEqual(Option.some("a perfectly good riddle"));
+      assert.deepStrictEqual(result, Option.some("a perfectly good riddle"));
     })
   );
 
@@ -45,8 +45,8 @@ describe("withAiFallback", () => {
         Effect.succeedSome("fallback")
       );
 
-      expect(result).toStrictEqual(Option.some("fallback"));
-      expect(generated).toBe(false);
+      assert.deepStrictEqual(result, Option.some("fallback"));
+      assert.isFalse(generated);
     }).pipe(Effect.provideService(AiSwitch, "off"))
   );
 
@@ -58,11 +58,11 @@ describe("withAiFallback", () => {
       const fiber = yield* Effect.forkChild(withAiFallback(Effect.interrupt, Effect.succeedNone));
 
       const exit = yield* Fiber.await(fiber);
-      expect(Exit.isFailure(exit)).toBe(true);
+      assert.isTrue(Exit.isFailure(exit));
       // Re-narrowing so the cause access is typed: the exit carries no failure
       // in its type, the interrupt only shows up at runtime
       if (!Exit.isFailure(exit)) return;
-      expect(Cause.hasInterrupts(exit.cause)).toBe(true);
+      assert.isTrue(Cause.hasInterrupts(exit.cause));
     })
   );
 
@@ -87,15 +87,15 @@ describe("withAiFallback", () => {
       // A real failure is logged once, then degraded: the recovery must never
       // be silent
       yield* runUnderRecorder(withAiFallback(Effect.fail("AiProviderError"), Effect.succeedNone));
-      expect(logCount).toBe(1);
+      assert.strictEqual(logCount, 1);
 
       // A pure interruption is lifecycle, not a failure: it propagates (the
       // test above pins that) and emits no error-level log — otherwise every
       // cancelled request would report itself as a failure
       logCount = 0;
       const exit = yield* runUnderRecorder(withAiFallback(Effect.interrupt, Effect.succeedNone));
-      expect(Exit.isFailure(exit)).toBe(true);
-      expect(logCount).toBe(0);
+      assert.isTrue(Exit.isFailure(exit));
+      assert.strictEqual(logCount, 0);
     })
   );
 });

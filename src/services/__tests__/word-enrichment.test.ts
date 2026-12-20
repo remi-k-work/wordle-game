@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Layer, Option, Redacted } from "effect";
 import { layer as openAiClientLayer } from "@effect/ai-openai-compat/OpenAiClient";
 import { layer as openRouterClientLayer } from "@effect/ai-openrouter/OpenRouterClient";
@@ -18,7 +18,7 @@ describe("WordEnrichment.layer", () => {
     Effect.gen(function* () {
       const enrichment = yield* WordEnrichment;
 
-      expect(yield* enrichment.riddle("APPLE", "En", Option.none())).toStrictEqual(Option.some("No riddle available in the AI off mode."));
+      assert.deepStrictEqual(yield* enrichment.riddle("APPLE", "En", Option.none()), Option.some("No riddle available in the AI off mode."));
     }).pipe(
       Effect.provide(
         WordEnrichment.layer.pipe(
@@ -88,11 +88,14 @@ describe("WordEnrichment.layerWithoutDependencies", () => {
     return Effect.gen(function* () {
       const enrichment = yield* WordEnrichment;
 
-      expect(yield* enrichment.riddle("APPLE", "En", Option.none())).toStrictEqual(Option.some(CANNED_RIDDLE));
+      assert.deepStrictEqual(yield* enrichment.riddle("APPLE", "En", Option.none()), Option.some(CANNED_RIDDLE));
 
       // The first rung of the ladder is a Cloudflare model, so the request must
       // have gone through the OpenAI-compatible client `make` captured
-      expect(transport.requests.map((request) => request.url)).toStrictEqual([`${CLOUDFLARE_AI_URL}/chat/completions`]);
+      assert.deepStrictEqual(
+        transport.requests.map((request) => request.url),
+        [`${CLOUDFLARE_AI_URL}/chat/completions`]
+      );
     }).pipe(Effect.provide(layer));
   });
 
@@ -102,8 +105,11 @@ describe("WordEnrichment.layerWithoutDependencies", () => {
     return Effect.gen(function* () {
       const enrichment = yield* WordEnrichment;
 
-      expect(yield* enrichment.override("APPLE", Option.none(), Option.none(), [], "En")).toStrictEqual(Option.some(CANNED_CLUE));
-      expect(transport.requests.map((request) => request.url)).toStrictEqual([`${CLOUDFLARE_AI_URL}/chat/completions`]);
+      assert.deepStrictEqual(yield* enrichment.override("APPLE", Option.none(), Option.none(), [], "En"), Option.some(CANNED_CLUE));
+      assert.deepStrictEqual(
+        transport.requests.map((request) => request.url),
+        [`${CLOUDFLARE_AI_URL}/chat/completions`]
+      );
     }).pipe(Effect.provide(layer));
   });
 });

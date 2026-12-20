@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Equal, Layer, Option, Schema } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { KeyValueStore } from "effect/persistence";
@@ -89,16 +89,16 @@ describe("persisted machine hydration", () => {
       // A synchronous KeyValueStore hydrates during the first read: there is no
       // window where the actor can see the default. (Real Run & Game Settings
       // composition-root hydration is covered by `state/__tests__/hydration.test.ts`.)
-      expect(registry.get(snapshot).context).toEqual(persistedState);
+      assert.deepEqual(registry.get(snapshot).context, persistedState);
 
       // Let any still-scheduled runtime work settle; the actor must stay persisted
       flush();
-      expect(registry.get(snapshot).context).toEqual(persistedState);
+      assert.deepEqual(registry.get(snapshot).context, persistedState);
 
       // Reading the snapshot mirrors it back; the hydrated value must survive
       yield* Effect.sync(() => registry.get(snapshot));
       flush();
-      expect(yield* KeyValueStore.toSchemaStore(store, PersistedState).get(KEY)).toEqual(Option.some(persistedState));
+      assert.deepEqual(yield* KeyValueStore.toSchemaStore(store, PersistedState).get(KEY), Option.some(persistedState));
     }).pipe(Effect.provide(KeyValueStore.layerMemory))
   );
 });

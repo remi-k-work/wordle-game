@@ -4,7 +4,7 @@
 // which fails at first encode — surfacing as a silent onFailure skeleton in the UI.
 import { DateTime, Effect, Option, Schema } from "effect";
 import * as SchemaBinary from "effect/encoding/SchemaBinary";
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { AddArcadeRunSummary } from "@/features/telemetry/domain/models";
 import { BestRunTrophyCardData } from "@/features/charts/domain/models";
 
@@ -52,27 +52,27 @@ describe("trophy card RPC wire schemas", () => {
   it.effect("SchemaBinary round-trips a BestRunTrophyCardData run", () =>
     Effect.gen(function* () {
       const value = trophyValue();
-      expect(yield* roundTrip(SchemaBinary.toCodec(BestRunTrophyCardData), value)).toEqual(value);
+      assert.deepEqual(yield* roundTrip(SchemaBinary.toCodec(BestRunTrophyCardData), value), value);
     })
   );
 
   it.effect('SchemaBinary round-trips the forfeit sentinel row (failedOnWord = "N/A")', () =>
     Effect.gen(function* () {
       const value = sentinelValue();
-      expect(yield* roundTrip(SchemaBinary.toCodec(BestRunTrophyCardData), value)).toEqual(value);
+      assert.deepEqual(yield* roundTrip(SchemaBinary.toCodec(BestRunTrophyCardData), value), value);
     })
   );
 
   it.effect("SchemaBinary round-trips the empty Option the RPC returns for an empty leaderboard", () =>
     Effect.gen(function* () {
-      expect(yield* roundTrip(SchemaBinary.toCodec(trophyOption), Option.none())).toEqual(Option.none());
+      assert.deepEqual(yield* roundTrip(SchemaBinary.toCodec(trophyOption), Option.none()), Option.none());
     })
   );
 
   it.effect("SchemaBinary round-trips the populated Option the RPC returns for a best run", () =>
     Effect.gen(function* () {
       const value = Option.some(trophyValue());
-      expect(yield* roundTrip(SchemaBinary.toCodec(trophyOption), value)).toEqual(value);
+      assert.deepEqual(yield* roundTrip(SchemaBinary.toCodec(trophyOption), value), value);
     })
   );
 
@@ -88,7 +88,7 @@ describe("trophy card RPC wire schemas", () => {
         finalStreak: 0,
         durationSeconds: 10,
       });
-      expect(yield* roundTrip(SchemaBinary.toCodec(AddArcadeRunSummary), run)).toEqual(run);
+      assert.deepEqual(yield* roundTrip(SchemaBinary.toCodec(AddArcadeRunSummary), run), run);
     })
   );
 });

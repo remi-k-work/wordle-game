@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { PgContainer } from "./_pg-container";
@@ -69,8 +69,8 @@ describe("any-avg-stat e2e", () => {
         // Global (all Pl rows): 3,5,1 (A) + 2 (B) -> avg = 11/4 = 2.75 -> ROUND -> 3.
         const result = yield* anyAvgStatQuery(sql)(makeRequest(SESSION_A, "guessedTurn", "runWordEvent"));
 
-        expect(result.personal).toBe(3);
-        expect(result.global).toBe(3);
+        assert.strictEqual(result.personal, 3);
+        assert.strictEqual(result.global, 3);
       })
     );
 
@@ -83,8 +83,8 @@ describe("any-avg-stat e2e", () => {
         // Global (A + B, En excluded): 120 + 0 + 80 = 200 -> 66.67 -> ROUND -> 67.
         const result = yield* anyAvgStatQuery(sql)(makeRequest(SESSION_A, "finalScore", "arcadeRunSummary"));
 
-        expect(result.personal).toBe(60);
-        expect(result.global).toBe(67);
+        assert.strictEqual(result.personal, 60);
+        assert.strictEqual(result.global, 67);
       })
     );
 
@@ -108,8 +108,8 @@ describe("any-avg-stat e2e", () => {
         });
         const result = yield* anyAvgStatQuery(sql)(request);
 
-        expect(result.personal).toBe(0);
-        expect(result.global).toBe(50);
+        assert.strictEqual(result.personal, 0);
+        assert.strictEqual(result.global, 50);
       })
     );
   });

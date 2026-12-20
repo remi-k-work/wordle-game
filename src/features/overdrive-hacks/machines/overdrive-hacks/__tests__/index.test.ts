@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
 import { RpcOverdriveHacksClient } from "@/features/overdrive-hacks/rpc/client";
@@ -36,8 +36,8 @@ describe("overdriveHacksMachine", () => {
           yield* send({ type: "puzzleStarted" });
           yield* send({ type: "puzzleEnded" });
 
-          expect(wordChallengeEvents).toEqual([{ type: "blockedLettersChanged", blockedLetters: [] }]);
-          expect(snapshot().matches("idle")).toBe(true);
+          assert.deepEqual(wordChallengeEvents, [{ type: "blockedLettersChanged", blockedLetters: [] }]);
+          assert.isTrue(snapshot().matches("idle"));
         }),
       { layer: makeRpcLayer() }
     );
@@ -52,8 +52,8 @@ describe("overdriveHacksMachine", () => {
           yield* send({ type: "puzzleStarted" });
           yield* send({ type: "solutionsLanguageChanged" });
 
-          expect(wordChallengeEvents).toEqual([{ type: "blockedLettersChanged", blockedLetters: [] }]);
-          expect(snapshot().matches("idle")).toBe(true);
+          assert.deepEqual(wordChallengeEvents, [{ type: "blockedLettersChanged", blockedLetters: [] }]);
+          assert.isTrue(snapshot().matches("idle"));
         }),
       { layer: makeRpcLayer() }
     );
@@ -68,7 +68,7 @@ describe("overdriveHacksMachine", () => {
           yield* send({ type: "puzzleStarted" });
 
           yield* send({ type: "hackRequested", overdriveHackId: "emp", runScore: 0 });
-          expect(snapshot().matches({ active: "ready" })).toBe(true);
+          assert.isTrue(snapshot().matches({ active: "ready" }));
         }),
       { layer: makeRpcLayer() }
     );
@@ -83,7 +83,7 @@ describe("overdriveHacksMachine", () => {
           yield* send({ type: "puzzleStarted" });
 
           yield* send({ type: "hackRequested", overdriveHackId: "override", runScore: OVERDRIVE_HACK_COST("override") });
-          expect(snapshot().matches({ active: "applyingOverrideHack" })).toBe(true);
+          assert.isTrue(snapshot().matches({ active: "applyingOverrideHack" }));
         }),
       { layer: makeRpcLayer({ fetchOverride: () => Effect.never }) }
     );
@@ -98,11 +98,11 @@ describe("overdriveHacksMachine", () => {
           yield* send({ type: "puzzleStarted" });
 
           yield* send({ type: "hackRequested", overdriveHackId: "override", runScore: 10_000 });
-          expect(snapshot().matches({ active: "applyingOverrideHack" })).toBe(true);
+          assert.isTrue(snapshot().matches({ active: "applyingOverrideHack" }));
 
           // No concurrent hacks: a request while applying is ignored
           yield* send({ type: "hackRequested", overdriveHackId: "sonar", runScore: 10_000 });
-          expect(snapshot().matches({ active: "applyingOverrideHack" })).toBe(true);
+          assert.isTrue(snapshot().matches({ active: "applyingOverrideHack" }));
         }),
       { layer: makeRpcLayer({ fetchOverride: () => Effect.never }) }
     );
@@ -119,7 +119,7 @@ describe("overdriveHacksMachine", () => {
           // An unknown id has no cost, so the affordability guard rejects it before
           // classification; the machine never leaves `ready`
           yield* send({ type: "hackRequested", overdriveHackId: "unknown" as OverdriveHackId, runScore: 10_000 });
-          expect(snapshot().matches({ active: "ready" })).toBe(true);
+          assert.isTrue(snapshot().matches({ active: "ready" }));
         }),
       { layer: makeRpcLayer() }
     );
@@ -136,9 +136,17 @@ describe("overdriveHacksMachine", () => {
           yield* send({ type: "hackRequested", overdriveHackId: "emp", runScore: 10_000 });
           yield* waitFor((current) => current.matches({ active: "ready" }) && runSessionEvents.length > 0);
 
-          expect(snapshot().context.empNukedLetters).toHaveLength(3);
-          expect(wordChallengeEvents).toEqual([{ type: "blockedLettersChanged", blockedLetters: expect.arrayContaining(["X", "Y", "Z"]) }]);
-          expect(runSessionEvents).toEqual([{ type: "runScoreSpent", amount: OVERDRIVE_HACK_COST("emp") }]);
+          assert.lengthOf(snapshot().context.empNukedLetters, 3);
+          // `assert.deepEqual` does not honor vitest's asymmetric matchers, so the
+          // shuffled block list is checked with `sameMembers` after narrowing the event
+          assert.lengthOf(wordChallengeEvents, 1);
+          const syncEvent = wordChallengeEvents[0];
+          if (syncEvent.type === "blockedLettersChanged") {
+            assert.sameMembers([...syncEvent.blockedLetters], ["X", "Y", "Z"]);
+          } else {
+            assert.fail("expected a blockedLettersChanged event");
+          }
+          assert.deepEqual(runSessionEvents, [{ type: "runScoreSpent", amount: OVERDRIVE_HACK_COST("emp") }]);
         }),
       { layer: makeRpcLayer() }
     );
@@ -155,8 +163,8 @@ describe("overdriveHacksMachine", () => {
           yield* send({ type: "hackRequested", overdriveHackId: "sonar", runScore: 10_000 });
           yield* waitFor((current) => current.matches({ active: "ready" }) && runSessionEvents.length > 0);
 
-          expect(snapshot().context.sonarReveals).toEqual([{ vowel: "E", positions: [4] }]);
-          expect(runSessionEvents).toEqual([{ type: "runScoreSpent", amount: OVERDRIVE_HACK_COST("sonar") }]);
+          assert.deepEqual(snapshot().context.sonarReveals, [{ vowel: "E", positions: [4] }]);
+          assert.deepEqual(runSessionEvents, [{ type: "runScoreSpent", amount: OVERDRIVE_HACK_COST("sonar") }]);
         }),
       { layer: makeRpcLayer() }
     );
@@ -177,11 +185,11 @@ describe("overdriveHacksMachine", () => {
               (current) => current.matches({ active: "ready" }) && okSetup.modalEvents.length > 0 && Option.isSome(current.context.theOverrideAudio)
             );
 
-            expect(calledWithWords).toEqual(["APPLE"]);
-            expect(calledAudioInputs).toEqual(["clue"]);
-            expect(Option.getOrThrow(snapshot().context.theOverrideAudio)).toEqual(OVERRIDE_AUDIO);
-            expect(okSetup.modalEvents).toEqual([{ type: "opened", modalType: "override-hack" }]);
-            expect(okSetup.runSessionEvents).toEqual([{ type: "runScoreSpent", amount: OVERDRIVE_HACK_COST("override") }]);
+            assert.deepEqual(calledWithWords, ["APPLE"]);
+            assert.deepEqual(calledAudioInputs, ["clue"]);
+            assert.deepEqual(Option.getOrThrow(snapshot().context.theOverrideAudio), OVERRIDE_AUDIO);
+            assert.deepEqual(okSetup.modalEvents, [{ type: "opened", modalType: "override-hack" }]);
+            assert.deepEqual(okSetup.runSessionEvents, [{ type: "runScoreSpent", amount: OVERDRIVE_HACK_COST("override") }]);
           }),
         {
           layer: makeRpcLayer({
@@ -206,8 +214,8 @@ describe("overdriveHacksMachine", () => {
             yield* send({ type: "hackRequested", overdriveHackId: "override", runScore: 10_000 });
             yield* waitFor((current) => current.matches({ active: "ready" }) && failSetup.modalEvents.length > 0);
 
-            expect(failSetup.modalEvents).toEqual([{ type: "opened", modalType: "override-hack" }]);
-            expect(failSetup.runSessionEvents).toEqual([]);
+            assert.deepEqual(failSetup.modalEvents, [{ type: "opened", modalType: "override-hack" }]);
+            assert.deepEqual(failSetup.runSessionEvents, []);
           }),
         {
           layer: makeRpcLayer({

@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { createEffectLogic } from "@xstate/effect";
 import { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
@@ -49,7 +49,7 @@ describe("overdriveHacksMachine hack charging", () => {
 
         yield* waitFor((current) => current.context.empNukedLetters.length > 0);
 
-        expect(charged).toEqual(["emp"]);
+        assert.deepEqual(charged, ["emp"]);
       })
     );
   });
@@ -63,8 +63,8 @@ describe("overdriveHacksMachine hack charging", () => {
 
         yield* waitFor((current) => current.matches({ active: "ready" }));
 
-        expect(snapshot().context.empNukedLetters).toEqual([]);
-        expect(charged).toEqual([]);
+        assert.deepEqual(snapshot().context.empNukedLetters, []);
+        assert.deepEqual(charged, []);
       })
     );
   });

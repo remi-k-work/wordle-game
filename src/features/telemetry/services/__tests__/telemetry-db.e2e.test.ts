@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TelemetryDB } from "@/features/telemetry/services/telemetry-db";
@@ -57,7 +57,7 @@ describe("telemetry-db e2e", () => {
         yield* db.addRunWordEvent(runWordEvent);
 
         const pulses = yield* sql`SELECT session_id, instance_id, solutions_language, metric_name, metric_payload FROM global_pulse`;
-        expect(pulses).toStrictEqual([
+        assert.deepStrictEqual(pulses, [
           {
             sessionId: SESSION_ID,
             instanceId: RUN_ID,
@@ -69,7 +69,7 @@ describe("telemetry-db e2e", () => {
 
         const summaries =
           yield* sql`SELECT run_id, session_id, solutions_language, death_reason, failed_on_word, final_score, final_streak, duration_seconds FROM arcade_run_summary`;
-        expect(summaries).toStrictEqual([
+        assert.deepStrictEqual(summaries, [
           {
             runId: RUN_ID,
             sessionId: SESSION_ID,
@@ -83,7 +83,7 @@ describe("telemetry-db e2e", () => {
         ]);
 
         const events = yield* sql`SELECT run_id, solutions_language, the_secret_word, guessed_turn, time_seconds FROM run_word_event`;
-        expect(events).toStrictEqual([
+        assert.deepStrictEqual(events, [
           {
             runId: RUN_ID,
             solutionsLanguage: "En",

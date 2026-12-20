@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { createEffectLogic } from "@xstate/effect";
@@ -37,10 +37,10 @@ describe("wordMetaMachine", () => {
           yield* waitFor((current) => current.matches("awaitingTheSecretWord"));
           const { theRiddle, wordDefinition, theRiddleAudio, wordDefinitionAudio } = snapshot().context;
 
-          expect(Option.isNone(theRiddle)).toBe(true);
-          expect(Option.isNone(wordDefinition)).toBe(true);
-          expect(Option.isNone(theRiddleAudio)).toBe(true);
-          expect(Option.isNone(wordDefinitionAudio)).toBe(true);
+          assert.isTrue(Option.isNone(theRiddle));
+          assert.isTrue(Option.isNone(wordDefinition));
+          assert.isTrue(Option.isNone(theRiddleAudio));
+          assert.isTrue(Option.isNone(wordDefinitionAudio));
         }),
       { layer: layerFake(RpcGameClient, {}) }
     )
@@ -57,13 +57,13 @@ describe("wordMetaMachine", () => {
           yield* waitFor((current) => current.matches("ready"));
 
           const { theRiddle, wordDefinition, theRiddleAudio, wordDefinitionAudio } = snapshot().context;
-          expect(Option.getOrThrow(theRiddle)).toBe("A red fruit");
-          expect(Option.getOrThrow(wordDefinition)).toBe("A pomaceous fruit");
-          expect(Option.getOrThrow(theRiddleAudio)).toEqual(RIDDLE_AUDIO);
-          expect(Option.getOrThrow(wordDefinitionAudio)).toEqual(DEFINITION_AUDIO);
+          assert.strictEqual(Option.getOrThrow(theRiddle), "A red fruit");
+          assert.strictEqual(Option.getOrThrow(wordDefinition), "A pomaceous fruit");
+          assert.deepEqual(Option.getOrThrow(theRiddleAudio), RIDDLE_AUDIO);
+          assert.deepEqual(Option.getOrThrow(wordDefinitionAudio), DEFINITION_AUDIO);
 
-          expect([...calls].sort()).toEqual(["fetchDefinition", "fetchRiddle", "fetchRiddleAudio", "fetchWordDefinitionAudio"]);
-          expect(languages).toEqual(["Pl", "Pl", "Pl", "Pl"]);
+          assert.deepEqual([...calls].sort(), ["fetchDefinition", "fetchRiddle", "fetchRiddleAudio", "fetchWordDefinitionAudio"]);
+          assert.deepEqual(languages, ["Pl", "Pl", "Pl", "Pl"]);
         }),
       {
         layer: layerFake(RpcGameClient, {
@@ -102,13 +102,13 @@ describe("wordMetaMachine", () => {
           yield* waitFor((current) => current.matches("ready"));
 
           const { theRiddle, wordDefinition, theRiddleAudio, wordDefinitionAudio } = snapshot().context;
-          expect(Option.isNone(theRiddle)).toBe(true);
-          expect(Option.getOrThrow(wordDefinition)).toBe("A pomaceous fruit");
-          expect(Option.isNone(theRiddleAudio)).toBe(true);
-          expect(Option.getOrThrow(wordDefinitionAudio)).toEqual(DEFINITION_AUDIO);
+          assert.isTrue(Option.isNone(theRiddle));
+          assert.strictEqual(Option.getOrThrow(wordDefinition), "A pomaceous fruit");
+          assert.isTrue(Option.isNone(theRiddleAudio));
+          assert.deepEqual(Option.getOrThrow(wordDefinitionAudio), DEFINITION_AUDIO);
 
-          expect(calls).not.toContain("fetchRiddleAudio");
-          expect(calls).toContain("fetchWordDefinitionAudio");
+          assert.notInclude(calls, "fetchRiddleAudio");
+          assert.include(calls, "fetchWordDefinitionAudio");
         }),
       {
         layer: layerFake(RpcGameClient, {
@@ -142,8 +142,8 @@ describe("wordMetaMachine", () => {
           yield* waitFor((current) => current.matches("ready"));
 
           const { theRiddle, wordDefinition } = snapshot().context;
-          expect(Option.isNone(theRiddle)).toBe(true);
-          expect(Option.isNone(wordDefinition)).toBe(true);
+          assert.isTrue(Option.isNone(theRiddle));
+          assert.isTrue(Option.isNone(wordDefinition));
         }),
       { layer: layerFake(RpcGameClient, {}) }
     )
@@ -158,10 +158,10 @@ describe("wordMetaMachine", () => {
           yield* waitFor((current) => current.matches("ready"));
 
           const { theRiddle, wordDefinition, theRiddleAudio, wordDefinitionAudio } = snapshot().context;
-          expect(Option.getOrThrow(theRiddle)).toBe("A red fruit");
-          expect(Option.getOrThrow(wordDefinition)).toBe("A pomaceous fruit");
-          expect(Option.isNone(theRiddleAudio)).toBe(true);
-          expect(Option.isNone(wordDefinitionAudio)).toBe(true);
+          assert.strictEqual(Option.getOrThrow(theRiddle), "A red fruit");
+          assert.strictEqual(Option.getOrThrow(wordDefinition), "A pomaceous fruit");
+          assert.isTrue(Option.isNone(theRiddleAudio));
+          assert.isTrue(Option.isNone(wordDefinitionAudio));
         }),
       {
         layer: layerFake(RpcGameClient, {
@@ -185,9 +185,12 @@ describe("wordMetaMachine", () => {
           yield* waitFor((current) => current.matches("ready") && Option.getOrNull(current.context.theRiddle) === "riddle:BRAVE");
 
           const { theRiddle, wordDefinition } = snapshot().context;
-          expect(Option.getOrThrow(theRiddle)).toBe("riddle:BRAVE");
-          expect(Option.getOrThrow(wordDefinition)).toBe("definition:BRAVE");
-          expect(calls.filter((call) => call === "fetchRiddle")).toHaveLength(2);
+          assert.strictEqual(Option.getOrThrow(theRiddle), "riddle:BRAVE");
+          assert.strictEqual(Option.getOrThrow(wordDefinition), "definition:BRAVE");
+          assert.lengthOf(
+            calls.filter((call) => call === "fetchRiddle"),
+            2
+          );
         }),
       {
         layer: layerFake(RpcGameClient, {
@@ -216,10 +219,10 @@ describe("wordMetaMachine", () => {
           yield* waitFor((current) => current.matches("awaitingTheSecretWord"));
 
           const { theRiddle, wordDefinition, theRiddleAudio, wordDefinitionAudio } = snapshot().context;
-          expect(Option.isNone(theRiddle)).toBe(true);
-          expect(Option.isNone(wordDefinition)).toBe(true);
-          expect(Option.isNone(theRiddleAudio)).toBe(true);
-          expect(Option.isNone(wordDefinitionAudio)).toBe(true);
+          assert.isTrue(Option.isNone(theRiddle));
+          assert.isTrue(Option.isNone(wordDefinition));
+          assert.isTrue(Option.isNone(theRiddleAudio));
+          assert.isTrue(Option.isNone(wordDefinitionAudio));
         }),
       {
         layer: layerFake(RpcGameClient, {
@@ -241,7 +244,7 @@ describe("wordMetaMachine", () => {
           yield* send({ type: "resetRequested" });
           yield* waitFor((current) => current.matches("awaitingTheSecretWord"));
 
-          expect(snapshot().matches("awaitingTheSecretWord")).toBe(true);
+          assert.isTrue(snapshot().matches("awaitingTheSecretWord"));
         }),
       { layer: layerFake(RpcGameClient, {}) }
     )

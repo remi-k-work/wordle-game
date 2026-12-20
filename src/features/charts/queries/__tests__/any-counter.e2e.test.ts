@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { PgContainer } from "./_pg-container";
@@ -72,8 +72,8 @@ describe("any-counter e2e", () => {
         // exactly one row. B5: SqlSchema.findOne returns the row directly (not
         // an array). personal = session A (14 + 35 = 49); global = A + B
         // (49 + 3 = 52); the En row (count 5) is excluded by the language filter.
-        expect(result.personal).toBe(49);
-        expect(result.global).toBe(52);
+        assert.strictEqual(result.personal, 49);
+        assert.strictEqual(result.global, 52);
       })
     );
 
@@ -89,8 +89,8 @@ describe("any-counter e2e", () => {
         // (NoSuchElementError is unreachable, per the F3 comment).
         const result = yield* anyCounterQuery(sql)(makeRequest(UNKNOWN_SESSION));
 
-        expect(result.personal).toBe(0);
-        expect(result.global).toBe(52);
+        assert.strictEqual(result.personal, 0);
+        assert.strictEqual(result.global, 52);
       })
     );
 
@@ -115,8 +115,8 @@ describe("any-counter e2e", () => {
         });
         const result = yield* anyCounterQuery(sql)(request);
 
-        expect(result.personal).toBe(0);
-        expect(result.global).toBe(5);
+        assert.strictEqual(result.personal, 0);
+        assert.strictEqual(result.global, 5);
       })
     );
   });

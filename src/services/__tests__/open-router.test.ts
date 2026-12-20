@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Fiber, Layer, Option } from "effect";
 import { Headers } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -32,21 +32,21 @@ describe("OpenRouter.layerWithoutDependencies", () => {
       const { generateSpeech } = yield* OpenRouter;
       const { audioData, generationId } = yield* generateSpeech({ input: "  hello  " });
 
-      expect(audioData).toStrictEqual(FAKE_RESPONSE_AUDIO);
-      expect(generationId).toStrictEqual(Option.some("gen-1"));
+      assert.deepStrictEqual(audioData, FAKE_RESPONSE_AUDIO);
+      assert.deepStrictEqual(generationId, Option.some("gen-1"));
 
-      expect(transport.requests).toHaveLength(1);
+      assert.lengthOf(transport.requests, 1);
       const [request] = transport.requests;
-      expect(request.method).toBe("POST");
-      expect(request.url).toBe(OPENROUTER_SPEECH_URL);
-      expect(Headers.get(request.headers, "authorization")).toStrictEqual(Option.some("Bearer test-key"));
-      expect(Headers.get(request.headers, "accept")).toStrictEqual(Option.some("application/json"));
+      assert.strictEqual(request.method, "POST");
+      assert.strictEqual(request.url, OPENROUTER_SPEECH_URL);
+      assert.deepStrictEqual(Headers.get(request.headers, "authorization"), Option.some("Bearer test-key"));
+      assert.deepStrictEqual(Headers.get(request.headers, "accept"), Option.some("application/json"));
 
       // The decode trims the input and fills the schema defaults before it is sent
       const sentBody = request.body;
-      expect(sentBody._tag).toBe("Uint8Array");
+      assert.strictEqual(sentBody._tag, "Uint8Array");
       if (sentBody._tag === "Uint8Array") {
-        expect(JSON.parse(sentBody.text ?? "null")).toStrictEqual({ model: "fish-audio/s2.1-pro-free:free", input: "hello", response_format: "mp3" });
+        assert.deepStrictEqual(JSON.parse(sentBody.text ?? "null"), { model: "fish-audio/s2.1-pro-free:free", input: "hello", response_format: "mp3" });
       }
     }).pipe(Effect.provide(withFakeHttp(transport)));
   });
@@ -58,7 +58,7 @@ describe("OpenRouter.layerWithoutDependencies", () => {
       const { generateSpeech } = yield* OpenRouter;
       const { generationId } = yield* generateSpeech({ input: "hello" });
 
-      expect(generationId).toStrictEqual(Option.none());
+      assert.deepStrictEqual(generationId, Option.none());
     }).pipe(Effect.provide(withFakeHttp(transport)));
   });
 
@@ -80,9 +80,9 @@ describe("OpenRouter.layerWithoutDependencies", () => {
 
       const { audioData, generationId } = yield* Fiber.join(fiber);
 
-      expect(transport.requests).toHaveLength(2);
-      expect(audioData).toStrictEqual(FAKE_RESPONSE_AUDIO);
-      expect(generationId).toStrictEqual(Option.some("gen-2"));
+      assert.lengthOf(transport.requests, 2);
+      assert.deepStrictEqual(audioData, FAKE_RESPONSE_AUDIO);
+      assert.deepStrictEqual(generationId, Option.some("gen-2"));
     })
   );
 });

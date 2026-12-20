@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
@@ -45,7 +45,7 @@ describe("highScoreMachine", () => {
           yield* send(runFinished);
           yield* waitFor((current) => current.matches({ form: "enteringInitials" }));
 
-          expect(snapshot().context.runScore).toBe(100);
+          assert.strictEqual(snapshot().context.runScore, 100);
         }),
       { layer: makeClientLayer(Effect.succeed([]), Effect.succeedNone) }
     );
@@ -63,7 +63,7 @@ describe("highScoreMachine", () => {
           yield* send({ type: "initialsSubmitted", playerName: "ABC" });
           yield* waitFor((current) => current.matches("success"));
 
-          expect(toasts).toEqual([{ title: "Score Recorded", description: "Good luck on your next run!" }]);
+          assert.deepEqual(toasts, [{ title: "Score Recorded", description: "Good luck on your next run!" }]);
         }),
       { layer: makeClientLayer(Effect.succeed([]), Effect.succeedSome(7)) }
     );
@@ -81,7 +81,7 @@ describe("highScoreMachine", () => {
           yield* send({ type: "initialsSubmitted", playerName: "ABC" });
           yield* waitFor((current) => current.matches("awaitingFinishedRun") && toasts.length > 0);
 
-          expect(toasts).toEqual([{ type: "error", title: "Leaderboard Updated", description: "This score no longer qualifies for the Top 10." }]);
+          assert.deepEqual(toasts, [{ type: "error", title: "Leaderboard Updated", description: "This score no longer qualifies for the Top 10." }]);
         }),
       { layer: makeClientLayer(Effect.succeed([]), Effect.succeedNone) }
     );
@@ -99,7 +99,7 @@ describe("highScoreMachine", () => {
           yield* send({ type: "runFinished", runScore: 999, streak: 5, solutionsLanguage: "Pl" });
           yield* waitFor((current) => current.matches({ form: "enteringInitials" }) && current.context.runScore === 999);
 
-          expect(snapshot().context).toMatchObject({ runScore: 999, streak: 5, solutionsLanguage: "Pl" });
+          assert.containsSubset(snapshot().context, { runScore: 999, streak: 5, solutionsLanguage: "Pl" });
         }),
       { layer: makeClientLayer(Effect.succeed([]), Effect.succeedNone) }
     );

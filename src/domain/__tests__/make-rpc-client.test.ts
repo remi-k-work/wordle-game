@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Exit, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { makeRpcClient } from "../helpers";
@@ -23,7 +23,7 @@ describe("makeRpcClient", () => {
       const client = yield* RpcMathClient;
       const result = yield* client.double({ value: 21 });
 
-      expect(result).toBe(42);
+      assert.strictEqual(result, 42);
     }).pipe(
       Effect.provide(
         layerFake(RpcMathClient, {
@@ -38,7 +38,7 @@ describe("makeRpcClient", () => {
       const client = yield* RpcMathClient;
       const exit = yield* Effect.exit(client.double({ value: 1 }));
 
-      expect(Exit.isFailure(exit)).toBe(true);
+      assert.isTrue(Exit.isFailure(exit));
     }).pipe(Effect.provide(layerFake(RpcMathClient, {})))
   );
 });

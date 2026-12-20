@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { PgContainer } from "./_pg-container";
@@ -64,10 +64,10 @@ describe("best-run-trophy-card e2e", () => {
         // `getOrThrow` over the `isSome` guard + nested assertions: the earlier
         // shape asserted twice and then re-read the unwrapped value by hand
         const bestRun = Option.getOrThrow(result);
-        expect(bestRun.finalScore).toBe(500);
-        expect(bestRun.finalStreak).toBe(3);
-        expect(bestRun.deathReason).toBe("Forfeit");
-        expect(bestRun.failedOnWord).toBe("N/A");
+        assert.strictEqual(bestRun.finalScore, 500);
+        assert.strictEqual(bestRun.finalStreak, 3);
+        assert.strictEqual(bestRun.deathReason, "Forfeit");
+        assert.strictEqual(bestRun.failedOnWord, "N/A");
       })
     );
 
@@ -81,10 +81,10 @@ describe("best-run-trophy-card e2e", () => {
         // Global mode considers all Pl sessions; Session B has score 800 > Session A's 500.
         // The EN row (score 1000) is excluded by language filter.
         const bestRun = Option.getOrThrow(result);
-        expect(bestRun.finalScore).toBe(800);
-        expect(bestRun.finalStreak).toBe(5);
-        expect(bestRun.deathReason).toBe("Guesses");
-        expect(bestRun.failedOnWord).toBe("WORDS");
+        assert.strictEqual(bestRun.finalScore, 800);
+        assert.strictEqual(bestRun.finalStreak, 5);
+        assert.strictEqual(bestRun.deathReason, "Guesses");
+        assert.strictEqual(bestRun.failedOnWord, "WORDS");
       })
     );
 
@@ -103,7 +103,7 @@ describe("best-run-trophy-card e2e", () => {
         });
         const result = yield* bestRunTrophyCardQuery(sql)(request);
 
-        expect(Option.isNone(result)).toBe(true);
+        assert.isTrue(Option.isNone(result));
       })
     );
   });

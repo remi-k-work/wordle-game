@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { ChartsDB } from "@/features/charts/services/charts-db";
@@ -60,11 +60,14 @@ describe("guess-distribution e2e", () => {
         // 7 rows = 6 turns + the trailing [null, N] cumulative row.
         // Before A3 the trailing row was silently dropped (WHERE ... IS NOT NULL
         // + Schema.Int rejecting null). It now survives the sentinel pattern.
-        expect(rows.length).toBe(7);
-        expect(rows[rows.length - 1].turn).toBeNull();
+        assert.strictEqual(rows.length, 7);
+        assert.isNull(rows[rows.length - 1].turn);
 
         // Ordered ascending, NULLS LAST — required by cumulativeToDistribution.
-        expect(rows.map((r) => r.turn)).toEqual([1, 2, 3, 4, 5, 6, null]);
+        assert.deepEqual(
+          rows.map((r) => r.turn),
+          [1, 2, 3, 4, 5, 6, null]
+        );
       })
     );
 
@@ -76,15 +79,18 @@ describe("guess-distribution e2e", () => {
         const rows = yield* guessDistributionQuery(sql)(makeRequest(SESSION_A));
 
         // personal = session A cumulative; global = SUM(A, B) cumulative per turn.
-        expect(rows.map((r) => ({ turn: r.turn, personal: r.personal, global: r.global }))).toEqual([
-          { turn: 1, personal: 2, global: 3 },
-          { turn: 2, personal: 3, global: 4 },
-          { turn: 3, personal: 3, global: 4 },
-          { turn: 4, personal: 3, global: 4 },
-          { turn: 5, personal: 3, global: 4 },
-          { turn: 6, personal: 3, global: 5 },
-          { turn: null, personal: 3, global: 5 },
-        ]);
+        assert.deepEqual(
+          rows.map((r) => ({ turn: r.turn, personal: r.personal, global: r.global })),
+          [
+            { turn: 1, personal: 2, global: 3 },
+            { turn: 2, personal: 3, global: 4 },
+            { turn: 3, personal: 3, global: 4 },
+            { turn: 4, personal: 3, global: 4 },
+            { turn: 5, personal: 3, global: 4 },
+            { turn: 6, personal: 3, global: 5 },
+            { turn: null, personal: 3, global: 5 },
+          ]
+        );
       })
     );
 
@@ -100,12 +106,21 @@ describe("guess-distribution e2e", () => {
         const decoded = yield* chartsDB.getGuessDistribution(makeRequest(SESSION_A));
 
         // NULL row hidden by the DB layer — only 6 turn rows reach the UI.
-        expect(decoded.length).toBe(6);
-        expect(decoded.map((r) => r.turn)).toEqual([1, 2, 3, 4, 5, 6]);
+        assert.strictEqual(decoded.length, 6);
+        assert.deepEqual(
+          decoded.map((r) => r.turn),
+          [1, 2, 3, 4, 5, 6]
+        );
 
         // personal total = 3, global total = 5 (from the trailing row).
-        expect(decoded.map((r) => r.personalPct)).toEqual([67, 33, 0, 0, 0, 0]);
-        expect(decoded.map((r) => r.globalPct)).toEqual([60, 20, 0, 0, 0, 20]);
+        assert.deepEqual(
+          decoded.map((r) => r.personalPct),
+          [67, 33, 0, 0, 0, 0]
+        );
+        assert.deepEqual(
+          decoded.map((r) => r.globalPct),
+          [60, 20, 0, 0, 0, 20]
+        );
       })
     );
   });

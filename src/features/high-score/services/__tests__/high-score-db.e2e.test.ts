@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 import { HighScoreDB } from "@/features/high-score/services/high-score-db";
@@ -90,8 +90,11 @@ describe("high-score-db e2e", () => {
         const db = yield* HighScoreDB;
         const top10 = yield* db.top10HighScores("En");
 
-        expect(top10.map((entry) => entry.id)).toStrictEqual([3, 2, 4, 8, 7, 6, 9, 1, 10, 11]);
-        expect(top10[0]).toMatchObject({ playerName: "AAC", score: 200, streak: 5, solutionsLang: "En" });
+        assert.deepStrictEqual(
+          top10.map((entry) => entry.id),
+          [3, 2, 4, 8, 7, 6, 9, 1, 10, 11]
+        );
+        assert.containsSubset(top10[0], { playerName: "AAC", score: 200, streak: 5, solutionsLang: "En" });
       })
     );
 
@@ -103,9 +106,9 @@ describe("high-score-db e2e", () => {
 
         const id = yield* db.addNewHighScore(new AddNewHighScore({ playerName: "ZZZ", score: 95, streak: 0, solutionsLang: "En" }));
 
-        expect(id).toStrictEqual(Option.some(11));
+        assert.deepStrictEqual(id, Option.some(11));
         const rows = yield* sql`SELECT player_name, score, streak, solutions_lang FROM high_score WHERE player_name = 'ZZZ'`;
-        expect(rows).toStrictEqual([{ playerName: "ZZZ", score: 95, streak: 0, solutionsLang: "En" }]);
+        assert.deepStrictEqual(rows, [{ playerName: "ZZZ", score: 95, streak: 0, solutionsLang: "En" }]);
       })
     );
 
@@ -117,9 +120,9 @@ describe("high-score-db e2e", () => {
 
         const id = yield* db.addNewHighScore(new AddNewHighScore({ playerName: "ZZZ", score: 91, streak: 0, solutionsLang: "En" }));
 
-        expect(id).toStrictEqual(Option.none());
+        assert.deepStrictEqual(id, Option.none());
         const rows = yield* sql`SELECT id FROM high_score`;
-        expect(rows).toHaveLength(10);
+        assert.lengthOf(rows, 10);
       })
     );
   });

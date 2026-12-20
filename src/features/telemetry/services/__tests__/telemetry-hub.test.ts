@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Context, Effect, Exit, Layer, PubSub, Scope, Tracer } from "effect";
 import { TelemetryHub } from "@/features/telemetry/services/telemetry-hub";
 
@@ -22,13 +22,13 @@ const fansOutPublishedSpan = (spanName: string) =>
     const spans: Array<Tracer.Span> = [];
     yield* Effect.succeed("ok").pipe(Effect.withSpan(spanName), Effect.provideService(Tracer.Tracer, makeCaptureTracer(spans)));
 
-    expect(spans).toHaveLength(1);
+    assert.lengthOf(spans, 1);
     const span = spans[0];
-    expect(span.name).toBe(spanName);
+    assert.strictEqual(span.name, spanName);
 
     yield* PubSub.publish(spanPubSub, span);
-    expect(yield* PubSub.take(first)).toBe(span);
-    expect(yield* PubSub.take(second)).toBe(span);
+    assert.strictEqual(yield* PubSub.take(first), span);
+    assert.strictEqual(yield* PubSub.take(second), span);
   });
 
 // The real `make`, built through `layer` exactly as production does
@@ -47,11 +47,11 @@ describe("TelemetryHub.layer", () => {
       const context = yield* Layer.build(TelemetryHub.layer).pipe(Scope.provide(scope));
       const { spanPubSub } = Context.get(context, TelemetryHub);
 
-      expect(yield* PubSub.isShutdown(spanPubSub)).toBe(false);
+      assert.isFalse(yield* PubSub.isShutdown(spanPubSub));
 
       yield* Scope.close(scope, Exit.void);
 
-      expect(yield* PubSub.isShutdown(spanPubSub)).toBe(true);
+      assert.isTrue(yield* PubSub.isShutdown(spanPubSub));
     })
   );
 });
