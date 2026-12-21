@@ -1,27 +1,36 @@
 // services, features, and other libraries
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { Atom } from "effect/reactivity";
 import { createActorAtoms } from "@xstate/effect/atom";
 import { createMachineState } from "@/lib/machine-atoms";
 import { alertMachine } from "@/machines/alert";
 import { modalMachine } from "@/machines/modal";
+import { ModalPeer } from "@/machines/modal/service";
 import { makeGameCommands } from "@/features/game/state/factories/commands";
-import { makeGameDataMachine } from "@/features/game/machines/game-data";
+import { gameDataMachine } from "@/features/game/machines/game-data";
+import { GameDataPeer } from "@/features/game/machines/game-data/service";
 import { makeConfirmForfeitRunAtom, makeRunSessionState } from "@/features/game/state/factories/run-session";
+import { RunSessionPeer } from "@/features/game/machines/run-session/service";
 import { makeRunActionAtom } from "@/features/game/state/factories/run-action";
 import { makeWordChallengeState } from "@/features/game/state/factories/word-challenge";
-import { makeWordMetaMachine } from "@/features/game/machines/word-meta";
+import { WordChallengePeer } from "@/features/game/machines/word-challenge/service";
+import { wordMetaMachine } from "@/features/game/machines/word-meta";
+import { WordMetaPeer } from "@/features/game/machines/word-meta/service";
 import { makeOverdriveHacksState } from "@/features/overdrive-hacks/state/factories/overdrive-hacks";
+import { OverdriveHacksPeer } from "@/features/overdrive-hacks/machines/overdrive-hacks/service";
 import { makeGameSettingsState } from "@/features/settings/state/factories/game-settings";
-import { makeHighScoreMachine } from "@/features/high-score/machines/high-score";
+import { GameSettingsPeer } from "@/features/settings/machines/game-settings/service";
+import { highScoreMachine } from "@/features/high-score/machines/high-score";
+import { HighScorePeer } from "@/features/high-score/machines/high-score/service";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
-import { makeTelemetryAttributes } from "@/features/telemetry/state/telemetry-attributes";
+import { makeGameTelemetryLayer } from "@/features/telemetry/state/telemetry-attributes";
+import { Toast } from "@/services/toast";
 
 // types
-import type { GameCommandsProvider, GameCommandsShape } from "@/features/game/machines/protocol";
+import type { Context } from "effect";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { OverdriveHackId } from "@/features/overdrive-hacks/domain/models";
-import type { ShowToast } from "@/features/high-score/machines/high-score";
+import type { ShowToast } from "@/services/toast";
 import type { ModalType } from "@/machines/modal/models";
 import type { RuntimeAtom } from "@/lib/runtime-client";
 
@@ -31,6 +40,20 @@ import { OVERDRIVE_HACK_COST } from "@/features/overdrive-hacks/domain/constants
 
 type GameDataPhase = "loading" | "failure" | "ready";
 
+// Each peer service carries that peer's data surface; the instance binds the records after creating the atoms.
+interface PeerBindings {
+  modal: Context.Service.Shape<typeof ModalPeer>;
+  highScore: Context.Service.Shape<typeof HighScorePeer>;
+  gameSettings: Context.Service.Shape<typeof GameSettingsPeer>;
+  runSession: Context.Service.Shape<typeof RunSessionPeer>;
+  wordChallenge: Context.Service.Shape<typeof WordChallengePeer>;
+  gameData: Context.Service.Shape<typeof GameDataPeer>;
+  wordMeta: Context.Service.Shape<typeof WordMetaPeer>;
+  overdriveHacks: Context.Service.Shape<typeof OverdriveHacksPeer>;
+}
+
+type PeerKey = keyof PeerBindings;
+
 // Builds one game instance in dependency order
 export const createGameState = (
   runtime: typeof RuntimeAtom,
@@ -39,63 +62,95 @@ export const createGameState = (
     readonly showToast: ShowToast;
   }
 ) => {
-  let commands: GameCommandsShape | undefined;
-  const commandsProvider: GameCommandsProvider = () => {
-    if (!commands) throw new Error("Game commands are not bound yet");
-    return commands;
+  const peers: Partial<PeerBindings> = {};
+  const requirePeer = <K extends PeerKey>(key: K): PeerBindings[K] => {
+    const peer = peers[key];
+    if (peer === undefined) throw new Error(`Game instance peer "${key}" is not bound yet`);
+    return peer;
   };
 
-  // Global machines: no peer deps
-  const { snapshot: modalMachineAtom, send: modalMachineSendAtom } = createMachineState(modalMachine, createActorAtoms(runtime, modalMachine));
+  const peerLayers = Layer.mergeAll(
+    Layer.effect(
+      ModalPeer,
+      Effect.sync(() => requirePeer("modal"))
+    ),
+    Layer.effect(
+      HighScorePeer,
+      Effect.sync(() => requirePeer("highScore"))
+    ),
+    Layer.effect(
+      GameSettingsPeer,
+      Effect.sync(() => requirePeer("gameSettings"))
+    ),
+    Layer.effect(
+      RunSessionPeer,
+      Effect.sync(() => requirePeer("runSession"))
+    ),
+    Layer.effect(
+      WordChallengePeer,
+      Effect.sync(() => requirePeer("wordChallenge"))
+    ),
+    Layer.effect(
+      GameDataPeer,
+      Effect.sync(() => requirePeer("gameData"))
+    ),
+    Layer.effect(
+      WordMetaPeer,
+      Effect.sync(() => requirePeer("wordMeta"))
+    ),
+    Layer.effect(
+      OverdriveHacksPeer,
+      Effect.sync(() => requirePeer("overdriveHacks"))
+    )
+  );
+
+  const gameLayer = Layer.mergeAll(
+    peerLayers,
+    makeGameCommands.pipe(Layer.provide(peerLayers)),
+    makeGameTelemetryLayer(options.sessionId).pipe(Layer.provide(peerLayers)),
+    Layer.succeed(Toast, { showToast: options.showToast })
+  );
+
+  // The game runtime extends the base layer with this instance's peers, sharing the base memo map.
+  const gameRuntime = runtime.factory((get) => Layer.merge(gameLayer, get(runtime.layer)));
+
+  // Global machines
+  const { snapshot: modalMachineAtom, send: modalMachineSendAtom } = createMachineState(modalMachine, createActorAtoms(gameRuntime, modalMachine));
   const modalIsOpenAtom = Atom.family((modalType: ModalType) => modalMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches(modalType))));
 
-  const { snapshot: alertMachineAtom, send: alertMachineSendAtom } = createMachineState(alertMachine, createActorAtoms(runtime, alertMachine));
+  const { snapshot: alertMachineAtom, send: alertMachineSendAtom } = createMachineState(alertMachine, createActorAtoms(gameRuntime, alertMachine));
   const alertIsForfeitRunAtom = alertMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches(ALERT_FORFEIT_RUN_STATE)));
 
-  // Settings gate every run-core read; the toggle fans out through the late-bound commands
-  const gameSettings = makeGameSettingsState(runtime, { commands: commandsProvider });
+  // Settings gate every run-core read
+  const gameSettings = makeGameSettingsState(gameRuntime);
 
   // High score shows its result through this instance's modal and toast sink
-  const highScoreMachine = makeHighScoreMachine({ modalSend: modalMachineSendAtom, showToast: options.showToast });
-  const { snapshot: highScoreMachineAtom, send: highScoreMachineSendAtom } = createMachineState(highScoreMachine, createActorAtoms(runtime, highScoreMachine));
+  const { snapshot: highScoreMachineAtom, send: highScoreMachineSendAtom } = createMachineState(
+    highScoreMachine,
+    createActorAtoms(gameRuntime, highScoreMachine)
+  );
   const highScoreNewHighScoreIdAtom = highScoreMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.newHighScoreId));
   const highScoreIsSubmittingAtom = highScoreMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches("submitting")));
   const highScoreIsFormVisibleAtom = highScoreMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches("form") || snapshot.matches("submitting")));
   const top10HighScoresAtom = Atom.family((solutionsLanguage: SolutionsLanguage) =>
-    runtime.atom(Effect.flatMap(RpcHighScoreClient, ({ top10HighScores }) => top10HighScores(solutionsLanguage))).pipe(Atom.setIdleTTL("5 minutes"))
+    gameRuntime.atom(Effect.flatMap(RpcHighScoreClient, ({ top10HighScores }) => top10HighScores(solutionsLanguage))).pipe(Atom.setIdleTTL("5 minutes"))
   );
 
-  // Telemetry reads the app session and this instance's language at track time
-  const telemetryAttributes = makeTelemetryAttributes({
-    sessionId: options.sessionId,
-    solutionsLanguage: gameSettings.gameSettingsSolutionsLanguageAtom,
-  });
-
   // Run session is the run core's hub
-  const runSession = makeRunSessionState(runtime, {
-    settingsSolutionsLanguage: gameSettings.gameSettingsSolutionsLanguageAtom,
-    highScoreSend: highScoreMachineSendAtom,
-    commands: commandsProvider,
-    telemetryAttributes,
-  });
+  const runSession = makeRunSessionState(gameRuntime);
+  const runSessionContextAtom = runSession.runSessionMachineAtom.pipe(Atom.map((snapshot) => snapshot.context));
 
   // The word challenge reports to the run session and reads its context for telemetry
-  const wordChallenge = makeWordChallengeState(runtime, {
-    runSessionSnapshot: runSession.runSessionMachineAtom,
-    runSessionSend: runSession.runSessionMachineSendAtom,
-    telemetryAttributes,
-  });
+  const wordChallenge = makeWordChallengeState(gameRuntime);
 
   // Game data and word metadata read the instance settings
-  const gameDataMachine = makeGameDataMachine({ settingsSolutionsLanguage: gameSettings.gameSettingsSolutionsLanguageAtom, commands: commandsProvider });
-  const { snapshot: gameDataMachineAtom, send: gameDataMachineSendAtom } = createMachineState(gameDataMachine, createActorAtoms(runtime, gameDataMachine));
+  const { snapshot: gameDataMachineAtom, send: gameDataMachineSendAtom } = createMachineState(gameDataMachine, createActorAtoms(gameRuntime, gameDataMachine));
   const gameDataKeypadAtom = gameDataMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.keypad));
   const gameDataPhaseAtom = gameDataMachineAtom.pipe(
     Atom.map((snapshot): GameDataPhase => (snapshot.matches("failure") ? "failure" : snapshot.matches("loading") ? "loading" : "ready"))
   );
 
-  const wordMetaMachine = makeWordMetaMachine({ settingsSolutionsLanguage: gameSettings.gameSettingsSolutionsLanguageAtom });
-  const { snapshot: wordMetaMachineAtom, send: wordMetaMachineSendAtom } = createMachineState(wordMetaMachine, createActorAtoms(runtime, wordMetaMachine));
+  const { snapshot: wordMetaMachineAtom, send: wordMetaMachineSendAtom } = createMachineState(wordMetaMachine, createActorAtoms(gameRuntime, wordMetaMachine));
   const wordMetaTheRiddleAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.theRiddle));
   const wordMetaWordDefinitionAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.wordDefinition));
   const wordMetaTheRiddleAudioAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.theRiddleAudio));
@@ -103,21 +158,26 @@ export const createGameState = (
   const wordMetaIsAwaitingAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches("awaitingTheSecretWord")));
   const wordMetaIsLoadingAtom = wordMetaMachineAtom.pipe(Atom.map((snapshot) => snapshot.matches("loading")));
 
-  // The hack store writes the instance peers and reads the puzzle's current state
-  const overdriveHacks = makeOverdriveHacksState(runtime, {
-    wordChallengeSend: wordChallenge.wordChallengeMachineSendAtom,
-    runSessionSend: runSession.runSessionMachineSendAtom,
-    modalSend: modalMachineSendAtom,
+  // The hack store derives presentation atoms from the puzzle's current state
+  const overdriveHacks = makeOverdriveHacksState(gameRuntime, {
     runSessionRunScore: runSession.runSessionRunScoreAtom,
-    theSecretWord: wordChallenge.wordChallengeTheSecretWordAtom,
-    wordleGuesses: wordChallenge.wordChallengeWordleGuessesAtom,
-    keypad: gameDataKeypadAtom,
-    theRiddle: wordMetaTheRiddleAtom,
-    wordDefinition: wordMetaWordDefinitionAtom,
-    settingsSolutionsLanguage: gameSettings.gameSettingsSolutionsLanguageAtom,
     wordChallengeKeypadColors: wordChallenge.wordChallengeKeypadColorsAtom,
     wordChallengeWordleGrid: wordChallenge.wordChallengeWordleGridAtom,
   });
+
+  // Bind every peer's data surface after the atoms exist; actions resolve these services when the actor runs.
+  peers.modal = { send: modalMachineSendAtom };
+  peers.highScore = { send: highScoreMachineSendAtom };
+  peers.gameSettings = { solutionsLanguage: gameSettings.gameSettingsSolutionsLanguageAtom };
+  peers.runSession = { send: runSession.runSessionMachineSendAtom, context: runSessionContextAtom, runResult: runSession.runResultAtom };
+  peers.wordChallenge = {
+    send: wordChallenge.wordChallengeMachineSendAtom,
+    theSecretWord: wordChallenge.wordChallengeTheSecretWordAtom,
+    wordleGuesses: wordChallenge.wordChallengeWordleGuessesAtom,
+  };
+  peers.gameData = { send: gameDataMachineSendAtom, keypad: gameDataKeypadAtom };
+  peers.wordMeta = { send: wordMetaMachineSendAtom, theRiddle: wordMetaTheRiddleAtom, wordDefinition: wordMetaWordDefinitionAtom };
+  peers.overdriveHacks = { send: overdriveHacks.overdriveHacksMachineSendAtom };
 
   // Derived atoms span the finished base machines
   const confirmForfeitRunAtom = makeConfirmForfeitRunAtom({
@@ -136,17 +196,6 @@ export const createGameState = (
       return runSessionMachineSnapshot.matches({ active: "playing" }) && runScore >= OVERDRIVE_HACK_COST(overdriveHackId);
     })
   );
-
-  // Every send exists now, so the protocol can be bound; actions that resolved
-  // the provider earlier would have thrown, and none run before the root returns
-  commands = makeGameCommands({
-    modalSend: modalMachineSendAtom,
-    gameDataSend: gameDataMachineSendAtom,
-    wordChallengeSend: wordChallenge.wordChallengeMachineSendAtom,
-    runSessionSend: runSession.runSessionMachineSendAtom,
-    wordMetaSend: wordMetaMachineSendAtom,
-    overdriveHacksSend: overdriveHacks.overdriveHacksMachineSendAtom,
-  });
 
   return {
     modalMachineAtom,
@@ -180,6 +229,5 @@ export const createGameState = (
     ...overdriveHacks,
     runActionAtom,
     overdriveHacksCanApplyHackAtom,
-    commands,
   };
 };

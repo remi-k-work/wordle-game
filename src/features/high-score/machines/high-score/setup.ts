@@ -1,11 +1,10 @@
 // services, features, and other libraries
 import { setupEffect } from "@xstate/effect";
 import { HighScore, Events, Actions } from "./models";
+import { actors } from "./actors";
+import { actions } from "./actions";
 import { guards } from "./guards";
 
-// The base setup is static (schemas, guards, delays); the actors and action
-// implementations are added per instance by `makeHighScoreMachine`, so a factory
-// can inject the toast sink and the modal the instance shows
 export const setup = setupEffect({
   schemas: {
     context: HighScore,
@@ -13,5 +12,7 @@ export const setup = setupEffect({
     actions: Actions,
   },
   guards,
+  actors,
+  actions,
   delays: { successModalDelay: 3000 },
 });

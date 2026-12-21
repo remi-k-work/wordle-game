@@ -3,18 +3,12 @@ import { Effect, Option, Result } from "effect";
 import { Atom } from "effect/reactivity";
 import { createEffectLogic } from "@xstate/effect";
 import { RpcGameClient } from "@/features/game/rpc/client";
+import { GameSettingsPeer } from "@/features/settings/machines/game-settings/service";
 
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
-import type { SolutionsLanguage, TheSecretWord } from "@/features/game/domain/models";
+import type { TheSecretWord } from "@/features/game/domain/models";
 import type { WordMeta } from "./models";
-
-// The metadata fetches are language-dependent; the settings selector is injected
-// so the machine module has no state imports and the composition root supplies
-// one game instance's settings
-export interface WordMetaDeps {
-  readonly settingsSolutionsLanguage: Atom.Atom<SolutionsLanguage>;
-}
 
 interface OnLoadingInput {
   theSecretWord: TheSecretWord;
@@ -25,10 +19,11 @@ interface FetchAudioInput {
   wordDefinition: WordMeta["wordDefinition"];
 }
 
-export const makeWordMetaActors = (deps: WordMetaDeps) => ({
+export const actors = {
   onLoadingActor: createEffectLogic(
     Effect.fnUntraced(function* ({ input: { theSecretWord } }: EffectSourceArgs<OnLoadingInput>) {
-      const solutionsLanguage = yield* Atom.get(deps.settingsSolutionsLanguage);
+      const settings = yield* GameSettingsPeer;
+      const solutionsLanguage = yield* Atom.get(settings.solutionsLanguage);
 
       // Load both pieces of metadata independently; we use "result" mode so a failure in one request does not interrupt the other request
       const { fetchRiddle, fetchDefinition } = yield* RpcGameClient;
@@ -47,7 +42,8 @@ export const makeWordMetaActors = (deps: WordMetaDeps) => ({
 
   fetchAudioActor: createEffectLogic(
     Effect.fnUntraced(function* ({ input: { theRiddle, wordDefinition } }: EffectSourceArgs<FetchAudioInput>) {
-      const solutionsLanguage = yield* Atom.get(deps.settingsSolutionsLanguage);
+      const settings = yield* GameSettingsPeer;
+      const solutionsLanguage = yield* Atom.get(settings.solutionsLanguage);
 
       // Both TTS fetches are independent (inputs already in context), so run them concurrently; we use "result" mode so a failure
       // in one request does not interrupt the other request. Each branch short-circuits to Option.none() when its text is missing
@@ -72,4 +68,4 @@ export const makeWordMetaActors = (deps: WordMetaDeps) => ({
       return { theRiddleAudio, wordDefinitionAudio } as const satisfies Pick<WordMeta, "theRiddleAudio" | "wordDefinitionAudio">;
     })
   ),
-});
+};

@@ -2,15 +2,13 @@
 import { Array, DateTime, HashMap, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { createActorAtoms } from "@xstate/effect/atom";
-import { makeWordChallengeMachine } from "@/features/game/machines/word-challenge";
+import { wordChallengeMachine } from "@/features/game/machines/word-challenge";
 import { calculatePotentialScore, computeKeypadState } from "@/features/game/domain/game-logic";
 import { formatGuess } from "@/features/game/domain/formatters";
 import { createMachineState } from "@/lib/machine-atoms";
 
 // types
-import type { WordChallengeDeps } from "@/features/game/machines/word-challenge";
 import type { Color, Tile } from "@/features/game/domain/models";
-import type { RuntimeAtom } from "@/lib/runtime-client";
 
 // constants
 import { EMPTY_TILE_KEY, MAX_TURNS, WORD_LENGTH } from "@/features/game/domain/constants";
@@ -33,12 +31,9 @@ const secondTickAtom = Atom.readable<number>((get) => {
 // An empty row of unplayed tiles, e.g. for the rows below the current guess
 const emptyRow = (): Tile[] => Array.makeBy(WORD_LENGTH, (): Tile => ({ tileKey: EMPTY_TILE_KEY, color: "" }));
 
-// The word challenge reports to one instance's run session and reads its
-// telemetry attributes; both are injected (see `WordChallengeDeps`).
-export const makeWordChallengeState = (runtime: typeof RuntimeAtom, deps: WordChallengeDeps) => {
-  const machine = makeWordChallengeMachine(deps);
-  const wordChallengeMachineBag = createActorAtoms(runtime, machine);
-  const { snapshot: wordChallengeMachineAtom, send: wordChallengeMachineSendAtom } = createMachineState(machine, wordChallengeMachineBag);
+export const makeWordChallengeState = (runtime: Atom.AtomRuntime<any, any>) => {
+  const wordChallengeMachineBag = createActorAtoms(runtime, wordChallengeMachine);
+  const { snapshot: wordChallengeMachineAtom, send: wordChallengeMachineSendAtom } = createMachineState(wordChallengeMachine, wordChallengeMachineBag);
 
   // Specialized selectors for granular state access and optimized re-renders
   const wordChallengeTheSecretWordAtom = wordChallengeMachineAtom.pipe(Atom.map((snapshot) => snapshot.context.theSecretWord));

@@ -10,15 +10,9 @@ import type { EventObject, MachineContext } from "xstate";
 // `self`, which this codebase passes inside every params object by convention
 export type ActionArgs<TParams extends EffectSchema> = Schema.Schema.Type<TParams> & Pick<EffectActionArgs, "self">;
 
-// Action sources derived from their params schemas, so the schemas stay the
-// single source of truth. The signatures are pinned here rather than inferred
-// from each body: action bodies write to send atoms whose types come from the
-// machines that register these actions, so inference would chase the whole
-// graph and form a cycle. The record requires the runtime's atom registry and
-// telemetry tracker (pure actions satisfy both requirements), and the
-// `unknown` error leaves room for actions such as run-session's Option lift
-export type ActionImplementations<TSchemas extends Record<string, { params: EffectSchema }>> = {
-  [K in keyof TSchemas]: (args: ActionArgs<TSchemas[K]["params"]>) => Effect.Effect<void, unknown, AtomRegistry.AtomRegistry | TelemetryTracker>;
+// Pinned action signatures avoid an inference cycle; every action also carries the atom registry, telemetry tracker, and R peers.
+export type ActionImplementations<TSchemas extends Record<string, { params: EffectSchema }>, R = never> = {
+  [K in keyof TSchemas]: (args: ActionArgs<TSchemas[K]["params"]>) => Effect.Effect<void, unknown, R | AtomRegistry.AtomRegistry | TelemetryTracker>;
 };
 
 // The subset of the transition args a guard receives; guards in this codebase

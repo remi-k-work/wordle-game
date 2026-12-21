@@ -1,10 +1,8 @@
 // services, features, and other libraries
 import { setupEffect } from "@xstate/effect";
 import { GameSettings, Events, Actions } from "./models";
+import { actions } from "./actions";
 
-// The base setup is static (schemas only); the action implementations are added
-// per instance by `makeGameSettingsMachine`, so a factory can inject that
-// instance's commands
 export const setup = setupEffect({
   schemas: {
     context: GameSettings,
@@ -12,4 +10,5 @@ export const setup = setupEffect({
     events: Events,
     actions: Actions,
   },
+  actions,
 });

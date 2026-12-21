@@ -3,19 +3,13 @@ import { Array, Effect, Random } from "effect";
 import { Atom } from "effect/reactivity";
 import { createEffectLogic } from "@xstate/effect";
 import { RpcGameClient } from "@/features/game/rpc/client";
+import { GameSettingsPeer } from "@/features/settings/machines/game-settings/service";
 import { EmptySolutionsError } from "./errors";
 
 // types
 import type { EffectSourceArgs } from "@xstate/effect";
 import type { SolutionsLanguage } from "@/features/game/domain/models";
 import type { GameData } from "./models";
-
-// The loader is language-dependent; the settings selector is injected so the
-// machine module has no state imports and the composition root supplies one game
-// instance's settings
-export interface GameDataActorsDeps {
-  readonly settingsSolutionsLanguage: Atom.Atom<SolutionsLanguage>;
-}
 
 interface OnLoadingInput {
   requestedLanguage?: SolutionsLanguage;
@@ -26,10 +20,11 @@ interface SelectSecretWordInput {
 }
 
 // Load the needed game data and create the dictionary of valid words
-export const makeGameDataActors = (deps: GameDataActorsDeps) => ({
+export const actors = {
   onLoadingActor: createEffectLogic(
     Effect.fnUntraced(function* ({ input: { requestedLanguage } }: EffectSourceArgs<OnLoadingInput>) {
-      const solutionsLanguage = requestedLanguage ?? (yield* Atom.get(deps.settingsSolutionsLanguage));
+      const settings = yield* GameSettingsPeer;
+      const solutionsLanguage = requestedLanguage ?? (yield* Atom.get(settings.solutionsLanguage));
 
       const { fetchSolutions, fetchDictionary, fetchKeypad } = yield* RpcGameClient;
       const { solutions, dictionary, keypad } = yield* Effect.all(
@@ -51,4 +46,4 @@ export const makeGameDataActors = (deps: GameDataActorsDeps) => ({
       return yield* Random.choice(solutionList);
     })
   ),
-});
+};

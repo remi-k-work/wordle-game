@@ -16,10 +16,7 @@ interface AddNewHighScoreInput {
   context: HighScore;
 }
 
-// Factory rather than two module-scope actors, so registration happens in the
-// per-instance `setup.extend` alongside the actions, like every other machine.
-// The RPC client is resolved from the Effect context, so the factory needs no deps
-export const makeHighScoreActors = () => ({
+export const actors = {
   top10HighScoresActor: createEffectLogic(({ input: { solutionsLanguage } }: EffectSourceArgs<Top10HighScoresInput>) =>
     Effect.flatMap(RpcHighScoreClient, ({ top10HighScores }) => top10HighScores(solutionsLanguage))
   ),
@@ -32,4 +29,4 @@ export const makeHighScoreActors = () => ({
       )
     )
   ),
-});
+};

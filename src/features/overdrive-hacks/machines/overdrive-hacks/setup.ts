@@ -2,10 +2,9 @@
 import { setupEffect } from "@xstate/effect";
 import { OverdriveHacks, Events, Actions } from "./models";
 import { guards } from "./guards";
+import { actors } from "./actors";
+import { actions } from "./actions";
 
-// The base setup is static (schemas and guards); the actors and actions are added
-// per instance by `makeOverdriveHacksMachine`, so a factory can inject that
-// instance's peer atoms and sends
 export const setup = setupEffect({
   schemas: {
     context: OverdriveHacks,
@@ -13,4 +12,6 @@ export const setup = setupEffect({
     actions: Actions,
   },
   guards,
+  actors,
+  actions,
 });

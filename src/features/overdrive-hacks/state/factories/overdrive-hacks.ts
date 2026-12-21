@@ -2,31 +2,28 @@
 import { Array, HashMap, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { createActorAtoms } from "@xstate/effect/atom";
-import { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
+import { overdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
 import { sonarVowelByPosition } from "@/features/overdrive-hacks/domain/sonar";
 import { createMachineState } from "@/lib/machine-atoms";
 
 // types
-import type { OverdriveHacksDeps } from "@/features/overdrive-hacks/machines/overdrive-hacks";
 import type { BoardTile, Color, WordleGrid } from "@/features/game/domain/models";
 import type { OverdriveHackId } from "@/features/overdrive-hacks/domain/models";
-import type { RuntimeAtom } from "@/lib/runtime-client";
 
 // constants
 import { EMPTY_TILE_KEY } from "@/features/game/domain/constants";
 
-// The store also derives two presentation atoms from the word challenge's
-// selectors, so those are injected alongside the machine's own peer deps
-type OverdriveHacksStateDeps = OverdriveHacksDeps & {
+// The store derives presentation atoms from the word challenge's selectors,
+// so those are injected alongside the machine's own state
+type OverdriveHacksStateDeps = {
   readonly runSessionRunScore: Atom.Atom<number>;
   readonly wordChallengeKeypadColors: Atom.Atom<HashMap.HashMap<string, Color>>;
   readonly wordChallengeWordleGrid: Atom.Atom<WordleGrid>;
 };
 
-export const makeOverdriveHacksState = (runtime: typeof RuntimeAtom, deps: OverdriveHacksStateDeps) => {
-  const machine = makeOverdriveHacksMachine(deps);
-  const overdriveHacksMachineBag = createActorAtoms(runtime, machine);
-  const { snapshot: overdriveHacksMachineAtom, send: overdriveHacksMachineSendAtom } = createMachineState(machine, overdriveHacksMachineBag);
+export const makeOverdriveHacksState = (runtime: Atom.AtomRuntime<any, any>, deps: OverdriveHacksStateDeps) => {
+  const overdriveHacksMachineBag = createActorAtoms(runtime, overdriveHacksMachine);
+  const { snapshot: overdriveHacksMachineAtom, send: overdriveHacksMachineSendAtom } = createMachineState(overdriveHacksMachine, overdriveHacksMachineBag);
 
   // The supported way for UI code to request a hack: it reads the current run
   // score at send time, so a stale render never assembles an outdated payload.

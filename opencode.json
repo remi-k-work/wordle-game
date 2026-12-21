@@ -9,16 +9,16 @@
     "provider": "tinyfish"
   },
   "agents": {
-    "general": {
-      "model": {
-        "providerID": "nvidia",
-        "model": "qwen/qwen4-35b-a3b"
-      }
-    },
+    // "general": {
+    //   "model": {
+    //     "providerID": "nvidia",
+    //     "model": "qwen/qwen4-35b-a3b"
+    //   }
+    // },
     "explore": {
       "model": {
         "providerID": "nvidia",
-        "model": "thinkingmachines/inkling-2-mini"
+        "model": "qwen/qwen4-35b-a3b"
       }
     },
     "title": {
@@ -62,8 +62,12 @@
     },
     "nvidia": {
       "settings": {
-        "timeout": 300000,
-        "chunkTimeout": 90000
+        "timeout": false,
+        "headerTimeout": false,
+        "chunkTimeout": 180000
+      },
+      "body": {
+        "max_tokens": 8192
       },
       "models": {
         "qwen/qwen4-35b-a3b": {

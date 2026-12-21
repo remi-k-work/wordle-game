@@ -1,73 +1,72 @@
 // services, features, and other libraries
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { Atom } from "effect/reactivity";
+import { GameCommands } from "@/features/game/machines/protocol";
+import { ModalPeer } from "@/machines/modal/service";
+import { GameDataPeer } from "@/features/game/machines/game-data/service";
+import { WordChallengePeer } from "@/features/game/machines/word-challenge/service";
+import { RunSessionPeer } from "@/features/game/machines/run-session/service";
+import { WordMetaPeer } from "@/features/game/machines/word-meta/service";
+import { OverdriveHacksPeer } from "@/features/overdrive-hacks/machines/overdrive-hacks/service";
 
-// types
-import type { EventFromLogic } from "xstate";
-import type { GameCommandsShape } from "@/features/game/machines/protocol";
-import type { modalMachine } from "@/machines/modal";
-import type { makeGameDataMachine } from "@/features/game/machines/game-data";
-import type { makeWordChallengeMachine } from "@/features/game/machines/word-challenge";
-import type { makeRunSessionMachine } from "@/features/game/machines/run-session";
-import type { makeWordMetaMachine } from "@/features/game/machines/word-meta";
-import type { makeOverdriveHacksMachine } from "@/features/overdrive-hacks/machines/overdrive-hacks";
+// The single place the cross-machine protocol lives, built from the instance's peer services
+export const makeGameCommands = Layer.effect(
+  GameCommands,
+  Effect.gen(function* () {
+    const modal = yield* ModalPeer;
+    const gameData = yield* GameDataPeer;
+    const wordChallenge = yield* WordChallengePeer;
+    const runSession = yield* RunSessionPeer;
+    const wordMeta = yield* WordMetaPeer;
+    const overdriveHacks = yield* OverdriveHacksPeer;
 
-// The instance's send atoms, one per machine the protocol fans out to
-interface GameCommandsDeps {
-  readonly modalSend: Atom.Writable<unknown, EventFromLogic<typeof modalMachine>>;
-  readonly gameDataSend: Atom.Writable<unknown, EventFromLogic<ReturnType<typeof makeGameDataMachine>>>;
-  readonly wordChallengeSend: Atom.Writable<unknown, EventFromLogic<ReturnType<typeof makeWordChallengeMachine>>>;
-  readonly runSessionSend: Atom.Writable<unknown, EventFromLogic<ReturnType<typeof makeRunSessionMachine>>>;
-  readonly wordMetaSend: Atom.Writable<unknown, EventFromLogic<ReturnType<typeof makeWordMetaMachine>>>;
-  readonly overdriveHacksSend: Atom.Writable<unknown, EventFromLogic<ReturnType<typeof makeOverdriveHacksMachine>>>;
-}
+    return GameCommands.of({
+      // A word is requested both when a run starts and between words: close any open modal and ask game-data to pick the next word
+      requestNextWord: Effect.all([Atom.set(modal.send, { type: "closed" }), Atom.set(gameData.send, { type: "nextWordRequested" })], {
+        discard: true,
+      }),
 
-// The single place the cross-machine protocol lives
-export const makeGameCommands = (deps: GameCommandsDeps): GameCommandsShape => ({
-  // A word is requested both when a run starts and between words: close any open modal and ask game-data to pick the next word
-  requestNextWord: Effect.all([Atom.set(deps.modalSend, { type: "closed" }), Atom.set(deps.gameDataSend, { type: "nextWordRequested" })], {
-    discard: true,
-  }),
+      // A word ended (won or lost): stop the overdrive hacks and show the status modal
+      endPuzzle: Effect.all([Atom.set(overdriveHacks.send, { type: "puzzleEnded" }), Atom.set(modal.send, { type: "opened", modalType: "status" })], {
+        discard: true,
+      }),
 
-  // A word ended (won or lost): stop the overdrive hacks and show the status modal
-  endPuzzle: Effect.all([Atom.set(deps.overdriveHacksSend, { type: "puzzleEnded" }), Atom.set(deps.modalSend, { type: "opened", modalType: "status" })], {
-    discard: true,
-  }),
+      // The active run is forfeited: abandon the word challenge, stop the overdrive hacks, and show the status modal
+      forfeitRun: Effect.all(
+        [
+          Atom.set(wordChallenge.send, { type: "runForfeited" }),
+          Atom.set(overdriveHacks.send, { type: "puzzleEnded" }),
+          Atom.set(modal.send, { type: "opened", modalType: "status" }),
+        ],
+        { discard: true }
+      ),
 
-  // The active run is forfeited: abandon the word challenge, stop the overdrive hacks, and show the status modal
-  forfeitRun: Effect.all(
-    [
-      Atom.set(deps.wordChallengeSend, { type: "runForfeited" }),
-      Atom.set(deps.overdriveHacksSend, { type: "puzzleEnded" }),
-      Atom.set(deps.modalSend, { type: "opened", modalType: "status" }),
-    ],
-    { discard: true }
-  ),
+      // A language change abandons every in-flight feature machine and reloads the game data for the new language
+      applySolutionsLanguage: ({ solutionsLanguage }) =>
+        Effect.all(
+          [
+            Atom.set(runSession.send, { type: "solutionsLanguageChanged" }),
+            Atom.set(wordChallenge.send, { type: "solutionsLanguageChanged" }),
+            Atom.set(overdriveHacks.send, { type: "solutionsLanguageChanged" }),
+            Atom.set(wordMeta.send, { type: "resetRequested" }),
+            Atom.set(gameData.send, { type: "solutionsLanguageChanged", solutionsLanguage }),
+          ],
+          { discard: true }
+        ),
 
-  // A language change abandons every in-flight feature machine and reloads the game data for the new language
-  applySolutionsLanguage: ({ solutionsLanguage }) =>
-    Effect.all(
-      [
-        Atom.set(deps.runSessionSend, { type: "solutionsLanguageChanged" }),
-        Atom.set(deps.wordChallengeSend, { type: "solutionsLanguageChanged" }),
-        Atom.set(deps.overdriveHacksSend, { type: "solutionsLanguageChanged" }),
-        Atom.set(deps.wordMetaSend, { type: "resetRequested" }),
-        Atom.set(deps.gameDataSend, { type: "solutionsLanguageChanged", solutionsLanguage }),
-      ],
-      { discard: true }
-    ),
+      // A new secret word was picked: start the puzzle in the word challenge, the overdrive hacks, and the word metadata
+      publishSecretWord: ({ theSecretWord }) =>
+        Effect.all(
+          [
+            Atom.set(wordMeta.send, { type: "secretWordPicked", theSecretWord }),
+            Atom.set(wordChallenge.send, { type: "secretWordPicked", theSecretWord }),
+            Atom.set(overdriveHacks.send, { type: "puzzleStarted" }),
+          ],
+          { discard: true }
+        ),
 
-  // A new secret word was picked: start the puzzle in the word challenge, the overdrive hacks, and the word metadata
-  publishSecretWord: ({ theSecretWord }) =>
-    Effect.all(
-      [
-        Atom.set(deps.wordMetaSend, { type: "secretWordPicked", theSecretWord }),
-        Atom.set(deps.wordChallengeSend, { type: "secretWordPicked", theSecretWord }),
-        Atom.set(deps.overdriveHacksSend, { type: "puzzleStarted" }),
-      ],
-      { discard: true }
-    ),
-
-  // The dictionary finished loading for the current language (no word yet — idle)
-  publishGameData: ({ dictionary }) => Atom.set(deps.wordChallengeSend, { type: "gameDataLoaded", dictionary }),
-});
+      // The dictionary finished loading for the current language (no word yet — idle)
+      publishGameData: ({ dictionary }) => Atom.set(wordChallenge.send, { type: "gameDataLoaded", dictionary }),
+    });
+  })
+);

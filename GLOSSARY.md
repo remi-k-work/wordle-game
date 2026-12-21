@@ -8,6 +8,10 @@ An arcade word-guessing game where players chain consecutive word puzzles into s
 A single, isolated game environment owning one active **Run**, **Word Challenge**, **Overdrive Hack** state, **Game Settings**, and **High Score** flow.
 _Avoid_: App state, game store, runtime
 
+**Peer Service**:
+The Effect service through which the machines of a **Game Instance** reach each other, carrying one peer machine's events and the data its peers may read.
+_Avoid_: Machine runtime, constructor deps, dependency bag
+
 **Run**:
 A sequence of **Word Challenges** played consecutively until the player forfeits or fails a word, accumulating a score and streak.
 _Avoid_: Match, round, game session

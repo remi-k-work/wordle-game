@@ -2,21 +2,15 @@
 import { Equal } from "effect";
 import { Atom } from "effect/reactivity";
 import { createActorAtoms } from "@xstate/effect/atom";
-import { makeGameSettingsMachine } from "@/features/settings/machines/game-settings";
+import { gameSettingsMachine } from "@/features/settings/machines/game-settings";
 import { GameSettings } from "@/features/settings/machines/game-settings/models";
 import { createMachineState } from "@/lib/machine-atoms";
-
-// types
-import type { GameSettingsDeps } from "@/features/settings/machines/game-settings";
-import type { RuntimeAtom } from "@/lib/runtime-client";
 
 // constants
 import { INITIAL_GAME_SETTINGS } from "@/features/settings/machines/game-settings/constants";
 
-// Settings own a persisted KVS atom; the machine mirrors every snapshot back
-// into it and hydrates its input from the first read. The language toggle fans
-// out through the injected commands.
-export const makeGameSettingsState = (runtime: typeof RuntimeAtom, deps: GameSettingsDeps) => {
+// Settings own a persisted KVS atom; the machine mirrors every snapshot back into it and hydrates its input from the first read
+export const makeGameSettingsState = (runtime: Atom.AtomRuntime<any, any>) => {
   // Persistent storage for game settings
   const gameSettingsAtom = Atom.kvs({
     runtime,
@@ -25,9 +19,8 @@ export const makeGameSettingsState = (runtime: typeof RuntimeAtom, deps: GameSet
     defaultValue: () => INITIAL_GAME_SETTINGS,
   }).pipe(Atom.keepAlive);
 
-  const machine = makeGameSettingsMachine(deps);
-  const gameSettingsMachineBag = Atom.make((get) => createActorAtoms(runtime, machine, { input: get.once(gameSettingsAtom) })).pipe(Atom.keepAlive);
-  const { snapshot: gameSettingsMachineAtom, send: gameSettingsMachineSendAtom } = createMachineState(machine, gameSettingsMachineBag, {
+  const gameSettingsMachineBag = Atom.make((get) => createActorAtoms(runtime, gameSettingsMachine, { input: get.once(gameSettingsAtom) })).pipe(Atom.keepAlive);
+  const { snapshot: gameSettingsMachineAtom, send: gameSettingsMachineSendAtom } = createMachineState(gameSettingsMachine, gameSettingsMachineBag, {
     onSnapshot: (get, snapshot) => {
       if (!Equal.equals(get.once(gameSettingsAtom), snapshot.context)) get.set(gameSettingsAtom, snapshot.context);
     },

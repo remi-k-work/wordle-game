@@ -3,26 +3,18 @@ import { Equal, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { createActorAtoms } from "@xstate/effect/atom";
 import { RunSession } from "@/features/game/machines/run-session/models";
-import { makeRunSessionMachine } from "@/features/game/machines/run-session";
+import { runSessionMachine } from "@/features/game/machines/run-session";
 import { createMachineState } from "@/lib/machine-atoms";
 
 // types
-import type { EventFromLogic } from "xstate";
-import type { RunSessionDeps } from "@/features/game/machines/run-session";
-import type { RunResult } from "@/features/game/machines/run-session/models";
+import type { Events as RunSessionEvents, RunResult } from "@/features/game/machines/run-session/models";
 import type { WordChallenge } from "@/features/game/machines/word-challenge/models";
-import type { RuntimeAtom } from "@/lib/runtime-client";
 
 // constants
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
 
-// The result atom is the instance's own writable, so only the run session
-// machine is injected; everything else belongs to the peer cluster
-type RunSessionStateDeps = Omit<RunSessionDeps, "runResult">;
-
-// Run-session owns a persisted KVS atom; the machine mirrors every snapshot back
-// into it and hydrates its input from the first read
-export const makeRunSessionState = (runtime: typeof RuntimeAtom, deps: RunSessionStateDeps) => {
+// Run-session owns a persisted KVS atom; the machine mirrors every snapshot back into it and hydrates its input from the first read
+export const makeRunSessionState = (runtime: Atom.AtomRuntime<any, any>) => {
   // Persistent storage for tracking the current arcade run progress and high water marks
   const runSessionAtom = Atom.kvs({
     runtime,
@@ -34,9 +26,8 @@ export const makeRunSessionState = (runtime: typeof RuntimeAtom, deps: RunSessio
   // A completed run belongs to the result UI, not durable active-run storage
   const runResultAtom = Atom.make<Option.Option<RunResult>>(Option.none()).pipe(Atom.keepAlive);
 
-  const machine = makeRunSessionMachine({ ...deps, runResult: runResultAtom });
-  const runSessionMachineBag = Atom.make((get) => createActorAtoms(runtime, machine, { input: get.once(runSessionAtom) })).pipe(Atom.keepAlive);
-  const { snapshot: runSessionMachineAtom, send: runSessionMachineSendAtom } = createMachineState(machine, runSessionMachineBag, {
+  const runSessionMachineBag = Atom.make((get) => createActorAtoms(runtime, runSessionMachine, { input: get.once(runSessionAtom) })).pipe(Atom.keepAlive);
+  const { snapshot: runSessionMachineAtom, send: runSessionMachineSendAtom } = createMachineState(runSessionMachine, runSessionMachineBag, {
     onSnapshot: (get, snapshot) => {
       if (!Equal.equals(get.once(runSessionAtom), snapshot.context)) get.set(runSessionAtom, snapshot.context);
     },
@@ -63,11 +54,9 @@ export const makeRunSessionState = (runtime: typeof RuntimeAtom, deps: RunSessio
   };
 };
 
-// Confirming a forfeit is a synchronous hop between the run session and the word
-// challenge, so it is a write atom. The challenge snapshot is injected because
-// the two machines are peers.
+// Confirming a forfeit is a synchronous hop between the run session and the word challenge, so it is a write atom
 export const makeConfirmForfeitRunAtom = (deps: {
-  readonly runSessionSend: Atom.Writable<unknown, EventFromLogic<ReturnType<typeof makeRunSessionMachine>>>;
+  readonly runSessionSend: Atom.Writable<unknown, RunSessionEvents>;
   readonly wordChallengeSnapshot: Atom.Atom<{ readonly context: WordChallenge }>;
 }) =>
   Atom.writable<null, void>(
