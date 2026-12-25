@@ -1,0 +1,121 @@
+// services, features, and other libraries
+import { Context, Effect, Fiber, Layer, Option, Ref, Schema } from "effect";
+import { AtomRegistry } from "effect/reactivity";
+import { sharedAtomRegistry } from "@/ui/atom-registry-provider";
+
+// types
+import type { Atom } from "effect/reactivity";
+
+// A rejected `audio.play()` is modeled as a typed error (not bare `unknown` in
+// the error channel) so the failure stays diagnosable through Effect's logging
+class AudioPlaybackError extends Schema.TaggedError<AudioPlaybackError, { readonly brand: unique symbol }>()("AudioPlaybackError", {
+  cause: Schema.Defect(),
+}) {}
+
+// Resolves when the element finishes playing or fails; the listener cleanup runs
+// on interruption (a new playback or runtime shutdown) as well as on settlement
+const waitForPlaybackEnd = (audio: HTMLAudioElement) =>
+  Effect.callback<void>((resume) => {
+    const cleanup = () => {
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("error", onError);
+    };
+    function onEnded() {
+      finish();
+    }
+    function onError() {
+      finish();
+    }
+    function finish() {
+      cleanup();
+      resume(Effect.void);
+    }
+
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("error", onError);
+    return Effect.sync(cleanup);
+  });
+
+// Browser-side playback of a generated MP3 buffer; the service instance owns the
+// shared audio element, the active Blob URL, and its volume subscription
+export class AudioPlayer extends Context.Service<AudioPlayer>()("AudioPlayer", {
+  make: Effect.gen(function* () {
+    const registry = yield* AtomRegistry.AtomRegistry;
+    const scope = yield* Effect.scope;
+    const audioRef = yield* Ref.make<Option.Option<HTMLAudioElement>>(Option.none());
+    const currentPlaybackRef = yield* Ref.make<Option.Option<Fiber.Fiber<void>>>(Option.none());
+
+    // Lazy-init the shared element once per service instance
+    const getAudio = Ref.modify(audioRef, (existing) => {
+      if (Option.isSome(existing)) return [existing.value, existing] as const;
+      const audio = new Audio();
+      audio.preload = "auto";
+      return [audio, Option.some(audio)] as const;
+    });
+
+    const play = Effect.fn("AudioPlayer.play")(function* (audioBuffer: Uint8Array<ArrayBufferLike>, volumeAtom: Atom.Atom<number>) {
+      if (typeof window === "undefined" || typeof Audio === "undefined") {
+        yield* Effect.logWarning("HTMLAudio is not supported in this environment.");
+        return;
+      }
+
+      // Guard empty TTS input
+      if (audioBuffer.byteLength === 0) return;
+
+      // Cancel any current playback; its finalizer pauses the element and
+      // releases the previous Blob URL and volume subscription
+      const previous = yield* Ref.getAndSet(currentPlaybackRef, Option.none());
+      if (Option.isSome(previous)) yield* Fiber.interrupt(previous.value);
+
+      const audio = yield* getAudio;
+
+      // Copy defensively: keeps the atom's buffer replayable (a fresh copy is
+      // also ArrayBuffer-backed, which is a valid BlobPart without a cast)
+      const url = URL.createObjectURL(new Blob([new Uint8Array(audioBuffer)], { type: "audio/mpeg" }));
+      const unsubscribe = registry.subscribe(
+        volumeAtom,
+        (voiceVolume) => {
+          audio.volume = voiceVolume;
+        },
+        { immediate: true }
+      );
+
+      const playback = Effect.gen(function* () {
+        audio.src = url;
+
+        yield* Effect.tryPromise({
+          try: () => audio.play(),
+          catch: (cause) => new AudioPlaybackError({ cause }),
+        }).pipe(
+          Effect.matchEffect({
+            // A rejected play holds no audio: the finalizer frees the URL right away
+            onFailure: (error) => Effect.logWarning("Audio playback failed.", error),
+            onSuccess: () => waitForPlaybackEnd(audio),
+          })
+        );
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            audio.pause();
+            unsubscribe();
+            URL.revokeObjectURL(url);
+            audio.removeAttribute("src");
+            audio.load();
+          })
+        )
+      );
+
+      // startImmediately keeps `audio.play()` in the click's user-activation window
+      const fiber = yield* Effect.forkIn(playback, scope, { startImmediately: true });
+      yield* Ref.set(currentPlaybackRef, Option.some(fiber));
+    });
+
+    return { play } as const;
+  }),
+}) {
+  // Production: `make` with the app's shared atom registry wired in
+  static readonly layer = Layer.effect(this, this.make).pipe(Layer.provide(Layer.succeed(AtomRegistry.AtomRegistry, sharedAtomRegistry)));
+
+  // Same `make` with the atom registry left open, so a test that forgets one fails to compile
+  static readonly layerWithoutDependencies = Layer.effect(this, this.make);
+}

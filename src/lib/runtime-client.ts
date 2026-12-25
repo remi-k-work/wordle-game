@@ -11,6 +11,7 @@ import { TelemetryHub } from "@/features/telemetry/services/telemetry-hub";
 import { HubTracerLayer } from "@/features/telemetry/services/hub-tracer";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
 import { TelemetryWorkerLayer } from "@/features/telemetry/services/telemetry-worker";
+import { AudioPlayer } from "@/services/audio-player";
 import { sharedAtomRegistry } from "@/ui/atom-registry-provider";
 
 // The service layers a caller may swap when rebuilding the runtime graph (the composition root)
@@ -47,6 +48,7 @@ export const makeMainLayer = (overrides: MainLayerOverrides = {}) =>
     overrides.overdriveHacksRpc ?? RpcOverdriveHacksClient.layer,
     telemetryReadyLayer(overrides.telemetryRpc ?? RpcTelemetryClient.layer),
     TelemetryTracker.layer,
+    AudioPlayer.layer,
     makeAtomReadyLayer(overrides)
   );
 
