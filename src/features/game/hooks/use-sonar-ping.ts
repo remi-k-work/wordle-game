@@ -2,18 +2,18 @@
 import { useEffect, useRef } from "react";
 
 // services, features, and other libraries
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { useAnimate } from "motion/react";
 import { RuntimeClient } from "@/lib/runtime-client";
 
 // constants
 import { MOTION_TOKENS } from "@/lib/motion-tokens";
 
-// Log through the shared client runtime instead of a bare console call, so
-// browser warnings share the app's logging sink (same policy as
-// use-play-audio-buffer / use-speak-text). runFork (not `void runPromise`) —
-// returns a Fiber, never a dangling Promise
-const logWarning = (message: string, error?: unknown) => RuntimeClient.runFork(Effect.logWarning(message, error));
+// A rejected playback is modeled as a typed error (not bare `unknown` in
+// the error channel) so the failure stays diagnosable through Effect's logging
+class SonarPingError extends Schema.TaggedError<SonarPingError, { readonly brand: unique symbol }>()("SonarPingError", {
+  cause: Schema.Defect(),
+}) {}
 
 export function useSonarPing(isEnabled: boolean) {
   const [scope, animate] = useAnimate();
@@ -65,10 +65,16 @@ export function useSonarPing(isEnabled: boolean) {
     // re-running for a new reveal), so that rejection is swallowed rather than
     // escaping as an unhandled rejection. Any other rejection is unexpected and
     // is logged through the shared client runtime instead of being silently
-    // dropped — the abort signal is what tells the two apart
-    void playSequence().catch((error: unknown) => {
-      if (!cancelled.signal.aborted) logWarning("Sonar ping animation failed.", error);
-    });
+    // dropped — the abort signal is what tells the two apart. Route the promise
+    // through Effect (mirroring use-play-audio-buffer): runFork returns a Fiber,
+    // never a dangling Promise, and a failure can never surface as an unhandled
+    // rejection
+    RuntimeClient.runFork(
+      Effect.tryPromise({
+        try: () => playSequence(),
+        catch: (cause) => new SonarPingError({ cause }),
+      }).pipe(Effect.catch((error) => (cancelled.signal.aborted ? Effect.void : Effect.logWarning("Sonar ping animation failed.", error))))
+    );
 
     return () => {
       cancelled.abort();
