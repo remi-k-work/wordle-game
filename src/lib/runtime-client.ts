@@ -2,7 +2,7 @@
 import { Layer, Logger, ManagedRuntime } from "effect";
 import { KeyValueStore } from "effect/persistence";
 import { Atom, AtomRegistry, Reactivity } from "effect/reactivity";
-import { BrowserCrypto, BrowserKeyValueStore } from "@effect/platform-browser";
+import { BrowserKeyValueStore } from "@effect/platform-browser";
 import { RpcGameClient } from "@/features/game/rpc/client";
 import { RpcHighScoreClient } from "@/features/high-score/rpc/client";
 import { RpcTelemetryClient } from "@/features/telemetry/rpc/client";
@@ -10,6 +10,7 @@ import { RpcOverdriveHacksClient } from "@/features/overdrive-hacks/rpc/client";
 import { TelemetryHub } from "@/features/telemetry/services/telemetry-hub";
 import { HubTracerLayer } from "@/features/telemetry/services/hub-tracer";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
+import { TelemetryIngest } from "@/features/telemetry/services/telemetry-ingest";
 import { TelemetryWorkerLayer } from "@/features/telemetry/services/telemetry-worker";
 import { AudioPlayer } from "@/services/audio-player";
 import { SonarPing } from "@/services/sonar-ping";
@@ -29,8 +30,8 @@ interface MainLayerOverrides {
 const LoggerLayer = Logger.layer([Logger.consolePretty()]);
 
 // HubTracerLayer is a custom Effect Tracer that pushes ended spans into TelemetryHub's PubSub
-const telemetryReadyLayer = (telemetryRpc: typeof RpcTelemetryClient.layer) =>
-  Layer.mergeAll(HubTracerLayer, telemetryRpc, BrowserCrypto.layer).pipe(Layer.provideMerge(TelemetryHub.layer));
+const hubTracerLayer = HubTracerLayer.pipe(Layer.provideMerge(TelemetryHub.layer));
+const telemetryReadyLayer = (telemetryRpc: typeof RpcTelemetryClient.layer) => Layer.mergeAll(hubTracerLayer, telemetryRpc);
 
 const sharedRegistryLayer = Layer.succeed(AtomRegistry.AtomRegistry, sharedAtomRegistry);
 const AtomReadyLayer = Layer.mergeAll(sharedRegistryLayer, Reactivity.layer, BrowserKeyValueStore.layerLocalStorage);
@@ -57,10 +58,8 @@ export const makeMainLayer = (overrides: MainLayerOverrides = {}) =>
   );
 
 // The telemetry-bootstrap runtime additionally runs the telemetry worker so the app can start collecting metrics
-const makeTelemetryStarterLayer = (overrides: Pick<MainLayerOverrides, "telemetryRpc"> = {}) =>
-  Layer.mergeAll(LoggerLayer, TelemetryWorkerLayer, AtomReadyLayer).pipe(
-    Layer.provideMerge(telemetryReadyLayer(overrides.telemetryRpc ?? RpcTelemetryClient.layer))
-  );
+const makeTelemetryStarterLayer = () =>
+  Layer.mergeAll(LoggerLayer, TelemetryWorkerLayer.pipe(Layer.provideMerge(TelemetryIngest.layer), Layer.provideMerge(hubTracerLayer)), AtomReadyLayer);
 
 // Builds one atom runtime and its `ManagedRuntime` over the same layer and memo map
 export const makeRuntime = <A, E = never>(layer: Layer.Layer<A, E, never>, memoMap: Layer.MemoMap = Layer.makeMemoMapUnsafe()) => ({
