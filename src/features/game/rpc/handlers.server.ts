@@ -5,7 +5,7 @@ import { GameContent } from "@/features/game/services/game-content";
 import { WordEnrichment } from "@/services/word-enrichment.server";
 import { formatTextForTTS } from "@/domain/formatters";
 import { makeRpcHandler } from "@/domain/helpers.server";
-import { fetchSpeechAudio, OpenRouter } from "@/services/open-router.server";
+import { OpenRouter } from "@/services/open-router.server";
 
 // constants
 import { RPC_GAME_PATH } from "@/domain/constants";
@@ -15,6 +15,7 @@ const RpcGameLayer = RpcGame.toLayer(
   Effect.gen(function* () {
     const content = yield* GameContent;
     const enrichment = yield* WordEnrichment;
+    const openRouter = yield* OpenRouter;
 
     return {
       fetchSolutions: ({ solutionsLanguage }) => Effect.succeedSome(content.solutions(solutionsLanguage)),
@@ -36,8 +37,8 @@ const RpcGameLayer = RpcGame.toLayer(
           )
         ),
 
-      fetchRiddleAudio: fetchSpeechAudio,
-      fetchWordDefinitionAudio: fetchSpeechAudio,
+      fetchRiddleAudio: openRouter.speechAudio,
+      fetchWordDefinitionAudio: openRouter.speechAudio,
     };
   })
 );

@@ -68,7 +68,16 @@ export class OpenRouter extends Context.Service<OpenRouter>()("OpenRouter", {
       Effect.mapError((error) => (isOpenRouterError(error) ? error : new OpenRouterError({ cause: error })))
     );
 
-    return { generateSpeech } as const;
+    // Shared TTS-audio RPC policy: pick a Polish voice for Pl, OpenRouter's default for En, and degrade failures to Option.none()
+    const speechAudio = Effect.fnUntraced(function* ({ input, solutionsLanguage }: { readonly input: string; readonly solutionsLanguage: SolutionsLanguage }) {
+      // OpenRouter's default voice is used for English; pick a random recommended Polish voice otherwise
+      const voice = solutionsLanguage === "En" ? undefined : yield* Random.choice(VOICES_PL);
+      const { audioData } = yield* generateSpeech({ input, voice });
+
+      return Option.some(audioData);
+    }, degradeToNone);
+
+    return { generateSpeech, speechAudio } as const;
   }),
 }) {
   // Production: `make` with the fetch client wired in
@@ -77,14 +86,3 @@ export class OpenRouter extends Context.Service<OpenRouter>()("OpenRouter", {
   // Same `make` with the HTTP client left open, so a test that forgets a fake fails to compile
   static readonly layerWithoutDependencies = Layer.effect(this, this.make);
 }
-
-// Shared TTS-audio RPC handler: pick a Polish voice for Pl, OpenRouter's default for En, and degrade failures to Option.none()
-export const fetchSpeechAudio = Effect.fnUntraced(function* ({ input, solutionsLanguage }: { input: string; solutionsLanguage: SolutionsLanguage }) {
-  const { generateSpeech } = yield* OpenRouter;
-
-  // OpenRouter's default voice is used for English; pick a random recommended Polish voice otherwise
-  const voice = solutionsLanguage === "En" ? undefined : yield* Random.choice(VOICES_PL);
-  const { audioData } = yield* generateSpeech({ input, voice });
-
-  return Option.some(audioData);
-}, degradeToNone);

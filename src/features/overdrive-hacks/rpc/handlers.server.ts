@@ -3,7 +3,7 @@ import { Effect, Layer } from "effect";
 import { RpcOverdriveHacks } from "./requests";
 import { WordEnrichment } from "@/services/word-enrichment.server";
 import { makeRpcHandler } from "@/domain/helpers.server";
-import { fetchSpeechAudio, OpenRouter } from "@/services/open-router.server";
+import { OpenRouter } from "@/services/open-router.server";
 
 // constants
 import { RPC_OVERDRIVE_HACKS_PATH } from "@/domain/constants";
@@ -12,12 +12,13 @@ import { RPC_OVERDRIVE_HACKS_PATH } from "@/domain/constants";
 const RpcOverdriveHacksLayer = RpcOverdriveHacks.toLayer(
   Effect.gen(function* () {
     const enrichment = yield* WordEnrichment;
+    const openRouter = yield* OpenRouter;
 
     return {
       fetchOverride: ({ theSecretWord, wordDefinition, theRiddle, wordleGuesses, solutionsLanguage }) =>
         enrichment.override(theSecretWord, wordDefinition, theRiddle, wordleGuesses, solutionsLanguage),
 
-      fetchOverrideAudio: fetchSpeechAudio,
+      fetchOverrideAudio: openRouter.speechAudio,
     };
   })
 );

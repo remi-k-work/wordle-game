@@ -3,6 +3,7 @@ import { ConfigProvider, Effect, Fiber, Layer, Option } from "effect";
 import { Headers } from "effect/http";
 import { TestClock } from "effect/testing";
 import { OpenRouter } from "@/services/open-router.server";
+import { VOICES_PL } from "@/domain/constants";
 import { fakeHttpClient } from "./fake-http-client";
 import type { FakeHttpClient } from "./fake-http-client";
 
@@ -49,6 +50,52 @@ describe("OpenRouter.layerWithoutDependencies", () => {
       const { generationId } = yield* generateSpeech({ input: "hello" });
 
       assert.deepStrictEqual(generationId, Option.none());
+    }).pipe(Effect.provide(withFakeHttp(transport)));
+  });
+
+  it.effect("speechAudio uses OpenRouter's default voice for English and returns the audio", () => {
+    const transport = fakeHttpClient(() => new Response(FAKE_RESPONSE_AUDIO, { status: 200 }));
+
+    return Effect.gen(function* () {
+      const { speechAudio } = yield* OpenRouter;
+      const audio = yield* speechAudio({ input: "hello", solutionsLanguage: "En" });
+
+      assert.deepStrictEqual(audio, Option.some(FAKE_RESPONSE_AUDIO));
+
+      const sentBody = transport.requests[0].body;
+      assert.strictEqual(sentBody._tag, "Uint8Array");
+      if (sentBody._tag === "Uint8Array") {
+        assert.deepStrictEqual(JSON.parse(sentBody.text ?? "null"), { model: "fish-audio/s2.1-pro-free:free", input: "hello", response_format: "mp3" });
+      }
+    }).pipe(Effect.provide(withFakeHttp(transport)));
+  });
+
+  it.effect("speechAudio picks a recommended Polish voice for Polish", () => {
+    const transport = fakeHttpClient(() => new Response(FAKE_RESPONSE_AUDIO, { status: 200 }));
+
+    return Effect.gen(function* () {
+      const { speechAudio } = yield* OpenRouter;
+      const audio = yield* speechAudio({ input: "cześć", solutionsLanguage: "Pl" });
+
+      assert.deepStrictEqual(audio, Option.some(FAKE_RESPONSE_AUDIO));
+
+      const sentBody = transport.requests[0].body;
+      assert.strictEqual(sentBody._tag, "Uint8Array");
+      if (sentBody._tag === "Uint8Array") {
+        const parsed = JSON.parse(sentBody.text ?? "null") as { voice?: unknown };
+        assert.isTrue(VOICES_PL.some((voice) => voice === parsed.voice));
+      }
+    }).pipe(Effect.provide(withFakeHttp(transport)));
+  });
+
+  it.effect("speechAudio degrades a failed request to Option.none()", () => {
+    const transport = fakeHttpClient(() => new Response("bad request", { status: 400 }));
+
+    return Effect.gen(function* () {
+      const { speechAudio } = yield* OpenRouter;
+      const audio = yield* speechAudio({ input: "hello", solutionsLanguage: "En" });
+
+      assert.deepStrictEqual(audio, Option.none());
     }).pipe(Effect.provide(withFakeHttp(transport)));
   });
 
