@@ -1,17 +1,15 @@
 // services, features, and other libraries
 import { SqlClient, SqlSchema } from "effect/sql";
 import { AnyChartArgs } from "@/features/charts/domain/models";
-import { dieOnDbFailure } from "@/domain/helpers";
 
 // types
-import type { Effect } from "effect";
 import type { BucketAlias, RowCodec } from "@/features/charts/domain/models";
 import type { MetricName } from "@/features/telemetry/domain/metrics";
 
 export const makeHistogramDistributionQuery =
   (sql: SqlClient.SqlClient) =>
-  <R extends RowCodec>(args: { metricName: MetricName; bucketAlias: BucketAlias; Result: R }) => {
-    const query = SqlSchema.findAll({
+  <R extends RowCodec>(args: { metricName: MetricName; bucketAlias: BucketAlias; Result: R }) =>
+    SqlSchema.findAll({
       Request: AnyChartArgs,
       Result: args.Result,
       execute: ({ sessionId, solutionsLanguage }) => sql`
@@ -26,6 +24,3 @@ export const makeHistogramDistributionQuery =
       GROUP BY COALESCE((bucket->>0)::int, -1)
       ORDER BY ${sql(args.bucketAlias)} ASC NULLS LAST`,
     });
-
-    return (request: AnyChartArgs): Effect.Effect<ReadonlyArray<R["Type"]>> => dieOnDbFailure(query(request));
-  };

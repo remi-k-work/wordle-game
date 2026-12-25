@@ -24,6 +24,12 @@ const decodeGuessDistributionData = Schema.decodeEffect(Schema.Array(GuessDistri
 const decodeTimeToSolveDistributionData = Schema.decodeEffect(Schema.Array(TimeToSolveDistributionData));
 const decodeArcadeStreakDistributionData = Schema.decodeEffect(Schema.Array(ArcadeStreakDistributionData));
 
+// Escalates a query's typed failures to defects at the service boundary; queries stay plain typed Effects
+const escalateQuery =
+  <Args extends ReadonlyArray<unknown>, A, E, R>(query: (...args: Args) => Effect.Effect<A, E, R>): ((...args: Args) => Effect.Effect<A, never, R>) =>
+  (...args) =>
+    dieOnDbFailure(query(...args));
+
 // Every chart query as a typed method returning a defect-free Effect (dieOnDbFailure converts typed errors to defects); the shape is inferred from `make`
 export class ChartsDB extends Context.Service<ChartsDB>()("ChartsDB", {
   make: Effect.gen(function* () {
@@ -41,28 +47,28 @@ export class ChartsDB extends Context.Service<ChartsDB>()("ChartsDB", {
     const hardestWordsLeaderboardQueryFn = hardestWordsLeaderboardQuery(sql);
     const bestRunTrophyCardQueryFn = bestRunTrophyCardQuery(sql);
 
-    const makeDistributionGetter = <Row extends { readonly personal: number; readonly global: number }, Data>(
-      queryFn: (request: AnyChartArgs) => Effect.Effect<ReadonlyArray<Row>, never, never>,
+    const makeDistributionGetter = <Row extends { readonly personal: number; readonly global: number }, Data, E>(
+      queryFn: (request: AnyChartArgs) => Effect.Effect<ReadonlyArray<Row>, E, never>,
       decodeData: (chartData: ReadonlyArray<Row>) => Effect.Effect<ReadonlyArray<Data>, Schema.SchemaError, never>,
       bucket: { readonly key: BucketKey<Row>; readonly nullBucket: "dropNull" | "keepNull" }
     ) =>
-      Effect.fnUntraced(function* (request: AnyChartArgs) {
-        const rows = yield* queryFn(request);
+      escalateQuery(
+        Effect.fnUntraced(function* (request: AnyChartArgs) {
+          const rows = yield* queryFn(request);
 
-        // Re-broadcast the row (so its bucket column survives) with the derived discrete counts and percentages in place of the cumulative ones
-        const chartData = cumulativeToDistribution(rows, (row, personal, global, personalPct, globalPct) => ({
-          ...row,
-          personal,
-          global,
-          personalPct,
-          globalPct,
-        }));
+          // Re-broadcast the row (so its bucket column survives) with the derived discrete counts and percentages in place of the cumulative ones
+          const chartData = cumulativeToDistribution(rows, (row, personal, global, personalPct, globalPct) => ({
+            ...row,
+            personal,
+            global,
+            personalPct,
+            globalPct,
+          }));
 
-        // Decode against the strict schema, as recommended for final domain mapping
-        return yield* decodeData(bucket.nullBucket === "dropNull" ? Array.filter(chartData, (row) => row[bucket.key] !== null) : chartData).pipe(
-          dieOnDbFailure
-        );
-      });
+          // Decode against the strict schema, as recommended for final domain mapping
+          return yield* decodeData(bucket.nullBucket === "dropNull" ? Array.filter(chartData, (row) => row[bucket.key] !== null) : chartData);
+        })
+      );
 
     const getGuessDistribution = makeDistributionGetter(guessDistributionQueryFn, decodeGuessDistributionData, { key: "turn", nullBucket: "dropNull" });
     const getTimeToSolveDistribution = makeDistributionGetter(timeToSolveDistributionQueryFn, decodeTimeToSolveDistributionData, {
@@ -78,13 +84,13 @@ export class ChartsDB extends Context.Service<ChartsDB>()("ChartsDB", {
       getGuessDistribution,
       getTimeToSolveDistribution,
       getArcadeStreakDistribution,
-      getOpeningGuessesFrequency: openingGuessesFrequencyQueryFn,
-      getFailedWordsFrequency: failedWordsFrequencyQueryFn,
-      getRunDeathReasonFrequency: runDeathReasonFrequencyQueryFn,
-      getAnyCounter: anyCounterQueryFn,
-      getAnyAvgStat: anyAvgStatQueryFn,
-      getHardestWordsLeaderboard: hardestWordsLeaderboardQueryFn,
-      getBestRunTrophyCard: bestRunTrophyCardQueryFn,
+      getOpeningGuessesFrequency: escalateQuery(openingGuessesFrequencyQueryFn),
+      getFailedWordsFrequency: escalateQuery(failedWordsFrequencyQueryFn),
+      getRunDeathReasonFrequency: escalateQuery(runDeathReasonFrequencyQueryFn),
+      getAnyCounter: escalateQuery(anyCounterQueryFn),
+      getAnyAvgStat: escalateQuery(anyAvgStatQueryFn),
+      getHardestWordsLeaderboard: escalateQuery(hardestWordsLeaderboardQueryFn),
+      getBestRunTrophyCard: escalateQuery(bestRunTrophyCardQueryFn),
     } as const;
   }),
 }) {

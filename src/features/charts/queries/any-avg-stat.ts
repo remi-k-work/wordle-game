@@ -2,10 +2,9 @@
 import { Match } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { AnyAvgStatArgs, AnyCounterData } from "@/features/charts/domain/models";
-import { dieOnDbFailure } from "@/domain/helpers";
 
-export const anyAvgStatQuery = (sql: SqlClient.SqlClient) => {
-  const query = SqlSchema.findOne({
+export const anyAvgStatQuery = (sql: SqlClient.SqlClient) =>
+  SqlSchema.findOne({
     Request: AnyAvgStatArgs,
     Result: AnyCounterData,
     execute: ({ statColumn, statTable, sessionId, solutionsLanguage }) => {
@@ -36,6 +35,3 @@ export const anyAvgStatQuery = (sql: SqlClient.SqlClient) => {
       COALESCE((SELECT global_avg   FROM global_avg),   0) AS global`;
     },
   });
-
-  return (request: AnyAvgStatArgs) => dieOnDbFailure(query(request));
-};

@@ -2,10 +2,9 @@
 import { Match } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { BestRunTrophyCardArgs, BestRunTrophyCardData } from "@/features/charts/domain/models";
-import { dieOnDbFailure } from "@/domain/helpers";
 
-export const bestRunTrophyCardQuery = (sql: SqlClient.SqlClient) => {
-  const query = SqlSchema.findOneOption({
+export const bestRunTrophyCardQuery = (sql: SqlClient.SqlClient) =>
+  SqlSchema.findOneOption({
     Request: BestRunTrophyCardArgs,
     Result: BestRunTrophyCardData,
     execute: ({ whichBestRun, sessionId, solutionsLanguage }) => {
@@ -23,6 +22,3 @@ export const bestRunTrophyCardQuery = (sql: SqlClient.SqlClient) => {
     LIMIT 1`;
     },
   });
-
-  return (request: BestRunTrophyCardArgs) => dieOnDbFailure(query(request));
-};

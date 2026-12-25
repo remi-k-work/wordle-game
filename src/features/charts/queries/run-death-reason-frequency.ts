@@ -1,30 +1,17 @@
 // services, features, and other libraries
-import { SqlClient, SqlSchema } from "effect/sql";
-import { AnyChartArgs, RunDeathReasonFrequencyData } from "@/features/charts/domain/models";
-import { dieOnDbFailure } from "@/domain/helpers";
+import { SqlClient } from "effect/sql";
+import { RunDeathReasonFrequencyData } from "@/features/charts/domain/models";
+import { makeFrequencyQuery } from "./make-frequency-query";
 
 // types
-import type { Effect } from "effect";
 import type { MetricName } from "@/features/telemetry/domain/metrics";
 
 const metricName = "runDeathReason" satisfies MetricName;
 
-export const runDeathReasonFrequencyQuery = (sql: SqlClient.SqlClient) => {
-  const query = SqlSchema.findAll({
-    Request: AnyChartArgs,
+export const runDeathReasonFrequencyQuery = (sql: SqlClient.SqlClient) =>
+  makeFrequencyQuery(sql)({
+    metricName,
+    keyAlias: "reason",
     Result: RunDeathReasonFrequencyData,
-    execute: ({ sessionId, solutionsLanguage }) => sql`
-    SELECT
-      kv.key AS reason,
-      COALESCE(SUM(kv.value::int) FILTER (WHERE session_id = ${sessionId}), 0)::int AS personal,
-      SUM(kv.value::int)::int AS global
-    FROM global_pulse,
-    LATERAL jsonb_each_text(metric_payload->'occurrences') AS kv(key, value)
-    WHERE metric_name = ${metricName}
-      AND solutions_language = ${solutionsLanguage}
-    GROUP BY kv.key
-    ORDER BY reason ASC`,
+    ordering: "alphabetical",
   });
-
-  return (request: AnyChartArgs): Effect.Effect<ReadonlyArray<RunDeathReasonFrequencyData>> => dieOnDbFailure(query(request));
-};

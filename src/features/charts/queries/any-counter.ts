@@ -1,10 +1,9 @@
 // services, features, and other libraries
 import { SqlClient, SqlSchema } from "effect/sql";
 import { AnyCounterArgs, AnyCounterData } from "@/features/charts/domain/models";
-import { dieOnDbFailure } from "@/domain/helpers";
 
-export const anyCounterQuery = (sql: SqlClient.SqlClient) => {
-  const query = SqlSchema.findOne({
+export const anyCounterQuery = (sql: SqlClient.SqlClient) =>
+  SqlSchema.findOne({
     Request: AnyCounterArgs,
     Result: AnyCounterData,
     execute: ({ counterName, sessionId, solutionsLanguage }) => sql`
@@ -15,6 +14,3 @@ export const anyCounterQuery = (sql: SqlClient.SqlClient) => {
       WHERE metric_name = ${counterName}
         AND solutions_language = ${solutionsLanguage}`,
   });
-
-  return (request: AnyCounterArgs) => dieOnDbFailure(query(request));
-};
