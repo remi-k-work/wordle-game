@@ -6,11 +6,15 @@ import { gameSettingsMachine } from "@/features/settings/machines/game-settings"
 import { GameSettings } from "@/features/settings/machines/game-settings/models";
 import { createMachineState } from "@/lib/machine-atoms";
 
+// types
+import type { KeyValueStore } from "effect/persistence";
+import type { RequirementsFrom } from "@xstate/effect";
+
 // constants
 import { INITIAL_GAME_SETTINGS } from "@/features/settings/machines/game-settings/constants";
 
 // Settings own a persisted KVS atom; the machine mirrors every snapshot back into it and hydrates its input from the first read
-export const makeGameSettingsState = (runtime: Atom.AtomRuntime<any, any>) => {
+export const makeGameSettingsState = (runtime: Atom.AtomRuntime<RequirementsFrom<typeof gameSettingsMachine> | KeyValueStore.KeyValueStore, never>) => {
   // Persistent storage for game settings
   const gameSettingsAtom = Atom.kvs({
     runtime,

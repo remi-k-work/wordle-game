@@ -7,6 +7,8 @@ import { runSessionMachine } from "@/features/game/machines/run-session";
 import { createMachineState } from "@/lib/machine-atoms";
 
 // types
+import type { KeyValueStore } from "effect/persistence";
+import type { RequirementsFrom } from "@xstate/effect";
 import type { Events as RunSessionEvents, RunResult } from "@/features/game/machines/run-session/models";
 import type { WordChallenge } from "@/features/game/machines/word-challenge/models";
 
@@ -14,7 +16,7 @@ import type { WordChallenge } from "@/features/game/machines/word-challenge/mode
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
 
 // Run-session owns a persisted KVS atom; the machine mirrors every snapshot back into it and hydrates its input from the first read
-export const makeRunSessionState = (runtime: Atom.AtomRuntime<any, any>) => {
+export const makeRunSessionState = (runtime: Atom.AtomRuntime<RequirementsFrom<typeof runSessionMachine> | KeyValueStore.KeyValueStore, never>) => {
   // Persistent storage for tracking the current arcade run progress and high water marks
   const runSessionAtom = Atom.kvs({
     runtime,

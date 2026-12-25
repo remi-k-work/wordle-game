@@ -7,6 +7,7 @@ import { sonarVowelByPosition } from "@/features/overdrive-hacks/domain/sonar";
 import { createMachineState } from "@/lib/machine-atoms";
 
 // types
+import type { RequirementsFrom } from "@xstate/effect";
 import type { BoardTile, Color, WordleGrid } from "@/features/game/domain/models";
 import type { OverdriveHackId } from "@/features/overdrive-hacks/domain/models";
 
@@ -21,7 +22,7 @@ type OverdriveHacksStateDeps = {
   readonly wordChallengeWordleGrid: Atom.Atom<WordleGrid>;
 };
 
-export const makeOverdriveHacksState = (runtime: Atom.AtomRuntime<any, any>, deps: OverdriveHacksStateDeps) => {
+export const makeOverdriveHacksState = (runtime: Atom.AtomRuntime<RequirementsFrom<typeof overdriveHacksMachine>, never>, deps: OverdriveHacksStateDeps) => {
   const overdriveHacksMachineBag = createActorAtoms(runtime, overdriveHacksMachine);
   const { snapshot: overdriveHacksMachineAtom, send: overdriveHacksMachineSendAtom } = createMachineState(overdriveHacksMachine, overdriveHacksMachineBag);
 

@@ -8,6 +8,7 @@ import { formatGuess } from "@/features/game/domain/formatters";
 import { createMachineState } from "@/lib/machine-atoms";
 
 // types
+import type { RequirementsFrom } from "@xstate/effect";
 import type { Color, Tile } from "@/features/game/domain/models";
 
 // constants
@@ -31,7 +32,7 @@ const secondTickAtom = Atom.readable<number>((get) => {
 // An empty row of unplayed tiles, e.g. for the rows below the current guess
 const emptyRow = (): Tile[] => Array.makeBy(WORD_LENGTH, (): Tile => ({ tileKey: EMPTY_TILE_KEY, color: "" }));
 
-export const makeWordChallengeState = (runtime: Atom.AtomRuntime<any, any>) => {
+export const makeWordChallengeState = (runtime: Atom.AtomRuntime<RequirementsFrom<typeof wordChallengeMachine>, never>) => {
   const wordChallengeMachineBag = createActorAtoms(runtime, wordChallengeMachine);
   const { snapshot: wordChallengeMachineAtom, send: wordChallengeMachineSendAtom } = createMachineState(wordChallengeMachine, wordChallengeMachineBag);
 
