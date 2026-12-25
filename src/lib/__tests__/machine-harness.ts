@@ -43,11 +43,12 @@ export const withActor = <TLogic extends AnyActorLogic, A, E, RBody = never>(
   logic: TLogic,
   body: (handle: TestActorHandle<TLogic>) => Effect.Effect<A, E, RBody>,
   ...args: [PeerRequirements<TLogic>] extends [never]
-    ? [options?: EffectActorOptions<TLogic> & { readonly layer?: Layer.Layer<never, any, never> }]
-    : [options: EffectActorOptions<TLogic> & { readonly layer: Layer.Layer<PeerRequirements<TLogic>, any, never> }]
+    ? [options?: EffectActorOptions<TLogic> & { readonly layer?: Layer.Layer<never, never, never> }]
+    : [options: EffectActorOptions<TLogic> & { readonly layer: Layer.Layer<PeerRequirements<TLogic>, never, never> }]
 ) => {
-  const options = args[0] as (EffectActorOptions<TLogic> & { readonly layer?: Layer.Layer<any, any, never> }) | undefined;
-  const extraLayer = (options?.layer ?? Layer.empty) as Layer.Layer<any, any, never>;
+  // The test layers are defect-free, so the error channel is `never`; only the provided-services type stays open to merge generically
+  const options = args[0] as (EffectActorOptions<TLogic> & { readonly layer?: Layer.Layer<any, never, never> }) | undefined;
+  const extraLayer = (options?.layer ?? Layer.empty) as Layer.Layer<any, never, never>;
   const layer = Layer.merge(machineTestLayer, extraLayer);
   const startActor = createEffectActor as (
     l: TLogic,
