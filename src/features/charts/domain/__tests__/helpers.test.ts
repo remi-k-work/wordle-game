@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { cumulativeToDistribution } from "../helpers";
+import { cumulativeToDistribution, withUnboundedBucket } from "../helpers";
 
 describe("cumulativeToDistribution", () => {
   const rows = [
@@ -76,5 +76,44 @@ describe("cumulativeToDistribution", () => {
       turn: row.turn,
     }));
     assert.deepEqual(result, []);
+  });
+});
+
+describe("withUnboundedBucket", () => {
+  // The open-ended distributions keep their trailing NULL bucket (ChartsDB passes
+  // `nullBucket: "keepNull"`); this helper is what turns it into a chartable "20+"/"14+"
+  interface OpenEndedRow {
+    readonly maxSeconds: number | null;
+    readonly personal: number;
+    readonly global: number;
+  }
+
+  const unbounded = withUnboundedBucket<OpenEndedRow>("maxSeconds");
+
+  it("resolves the trailing NULL bucket to Infinity", () => {
+    const result = unbounded([
+      { maxSeconds: 30, personal: 1, global: 2 },
+      { maxSeconds: null, personal: 1, global: 5 },
+    ]);
+
+    assert.strictEqual(result[1].maxSeconds, Infinity);
+  });
+
+  it("leaves a finite bucket untouched", () => {
+    const result = unbounded([{ maxSeconds: 30, personal: 1, global: 2 }]);
+
+    assert.strictEqual(result[0].maxSeconds, 30);
+  });
+
+  it("keeps the other columns and returns plain objects, dropping the decoded row's prototype", () => {
+    const result = unbounded([{ maxSeconds: null, personal: 1, global: 5 }]);
+
+    assert.strictEqual(result[0].personal, 1);
+    assert.strictEqual(result[0].global, 5);
+    assert.strictEqual(Object.getPrototypeOf(result[0]), Object.prototype);
+  });
+
+  it("returns an empty array for empty input", () => {
+    assert.deepEqual(unbounded([]), []);
   });
 });
