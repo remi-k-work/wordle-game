@@ -1,6 +1,7 @@
 // services, features, and other libraries
 import { Array, Context, Effect, Layer, Option } from "effect";
 import { matchLanguage } from "@/features/game/domain/helpers";
+import { voicesForLanguage } from "@/features/settings/domain/helpers";
 
 // types
 import type { SolutionsLanguage } from "@/features/game/domain/models";
@@ -17,8 +18,7 @@ export interface SpeechSettings {
 // Resolve a voice through a fallback chain, most specific first: stored name,
 // default in the active language, first in the active language, then any voice
 const selectVoice = (voices: readonly SpeechSynthesisVoice[], settings: SpeechSettings) => {
-  const targetLangPrefix = matchLanguage(settings.solutionsLanguage, "en", "pl");
-  const matchingLangs = Array.filter(voices, (voice) => voice.lang.toLowerCase().startsWith(targetLangPrefix));
+  const matchingLangs = voicesForLanguage(voices, settings.solutionsLanguage);
 
   const exactByName = Array.findFirst(voices, (voice) => voice.name === settings.voiceName);
   const defaultInLang = Array.findFirst(matchingLangs, (voice) => voice.default);

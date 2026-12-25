@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { gameSettingsMachineSendAtom, gameSettingsSolutionsLanguageAtom, gameSettingsVoiceAtom } from "@/state/production";
 import { speechVoicesAtom } from "@/hooks/use-speech-voices";
-import { matchLanguage } from "@/features/game/domain/helpers";
+import { voicesForLanguage } from "@/features/settings/domain/helpers";
 import { useGT } from "gt-react";
 
 // components
@@ -33,8 +33,6 @@ export function Voice() {
   const gt = useGT();
   const speechVoices = useAtomValue(speechVoicesAtom);
 
-  const targetLangPrefix = matchLanguage(solutionsLanguage, "en", "pl");
-
   // Filter voices by current language and ALWAYS store the actual name, never null
   // Memoized because `Select.Root` receives `items` as a prop: a freshly
   // allocated array every render gives the select a changed input each time, so
@@ -49,13 +47,11 @@ export function Voice() {
   // (bound to the active locale), so it is a sound dependency
   const voices = useMemo(() => {
     const defaultVoiceMarker = ` — ${gt("Default")}`;
-    return speechVoices
-      .filter((voice) => voice.lang.toLowerCase().startsWith(targetLangPrefix))
-      .map(({ default: isDefault, name, lang }) => ({
-        label: `${name} (${lang}) ${isDefault ? defaultVoiceMarker : ""}`,
-        value: name,
-      }));
-  }, [speechVoices, targetLangPrefix, gt]);
+    return voicesForLanguage(speechVoices, solutionsLanguage).map(({ default: isDefault, name, lang }) => ({
+      label: `${name} (${lang}) ${isDefault ? defaultVoiceMarker : ""}`,
+      value: name,
+    }));
+  }, [speechVoices, solutionsLanguage, gt]);
 
   // A voice stored while the other solutions language was active is not among
   // this language's candidates, and Base UI renders a value with no matching
