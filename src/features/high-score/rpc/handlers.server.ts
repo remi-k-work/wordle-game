@@ -7,10 +7,16 @@ import { makeRpcHandler } from "@/domain/helpers.server";
 // constants
 import { RPC_HIGH_SCORE_PATH } from "@/domain/constants";
 
-// Every handler is a pass-through to the same DB service method
-const RpcHighScoreLayer = RpcHighScore.toLayer({
-  top10HighScores: (solutionsLanguage) => Effect.flatMap(HighScoreDB, (db) => db.top10HighScores(solutionsLanguage)),
-  addNewHighScore: (payload) => Effect.flatMap(HighScoreDB, (db) => db.addNewHighScore(payload)),
-}).pipe(Layer.provide(HighScoreDB.layer));
+// Every handler forwards directly to the DB service resolved once when the layer is built
+const RpcHighScoreLayer = RpcHighScore.toLayer(
+  Effect.gen(function* () {
+    const db = yield* HighScoreDB;
+
+    return {
+      top10HighScores: db.top10HighScores,
+      addNewHighScore: db.addNewHighScore,
+    };
+  })
+).pipe(Layer.provide(HighScoreDB.layer));
 
 export const handler = makeRpcHandler(RpcHighScore, RPC_HIGH_SCORE_PATH, RpcHighScoreLayer);

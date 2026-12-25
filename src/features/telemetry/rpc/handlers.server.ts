@@ -8,22 +8,29 @@ import { makeRpcHandler } from "@/domain/helpers.server";
 // constants
 import { RPC_TELEMETRY_PATH } from "@/domain/constants";
 
-// Every handler is a pass-through to the same DB service method
-const RpcTelemetryLayer = RpcTelemetry.toLayer({
-  addGlobalPulse: (payload) => Effect.flatMap(TelemetryDB, (db) => db.addGlobalPulse(payload)),
-  addArcadeRunSummary: (payload) => Effect.flatMap(TelemetryDB, (db) => db.addArcadeRunSummary(payload)),
-  addRunWordEvent: (payload) => Effect.flatMap(TelemetryDB, (db) => db.addRunWordEvent(payload)),
-  getGuessDistribution: (payload) => Effect.flatMap(ChartsDB, (db) => db.getGuessDistribution(payload)),
-  getTimeToSolveDistribution: (payload) => Effect.flatMap(ChartsDB, (db) => db.getTimeToSolveDistribution(payload)),
-  getArcadeStreakDistribution: (payload) => Effect.flatMap(ChartsDB, (db) => db.getArcadeStreakDistribution(payload)),
-  getOpeningGuessesFrequency: (payload) => Effect.flatMap(ChartsDB, (db) => db.getOpeningGuessesFrequency(payload)),
-  getFailedWordsFrequency: (payload) => Effect.flatMap(ChartsDB, (db) => db.getFailedWordsFrequency(payload)),
-  getRunDeathReasonFrequency: (payload) => Effect.flatMap(ChartsDB, (db) => db.getRunDeathReasonFrequency(payload)),
-  getAnyCounter: (payload) => Effect.flatMap(ChartsDB, (db) => db.getAnyCounter(payload)),
-  getAnyAvgStat: (payload) => Effect.flatMap(ChartsDB, (db) => db.getAnyAvgStat(payload)),
-  getHardestWordsLeaderboard: (payload) => Effect.flatMap(ChartsDB, (db) => db.getHardestWordsLeaderboard(payload)),
-  getBestRunTrophyCard: (payload) => Effect.flatMap(ChartsDB, (db) => db.getBestRunTrophyCard(payload)),
+// Every handler forwards directly to the DB services resolved once when the layer is built
+const RpcTelemetryLayer = RpcTelemetry.toLayer(
+  Effect.gen(function* () {
+    const telemetryDb = yield* TelemetryDB;
+    const chartsDb = yield* ChartsDB;
+
+    return {
+      addGlobalPulse: telemetryDb.addGlobalPulse,
+      addArcadeRunSummary: telemetryDb.addArcadeRunSummary,
+      addRunWordEvent: telemetryDb.addRunWordEvent,
+      getGuessDistribution: chartsDb.getGuessDistribution,
+      getTimeToSolveDistribution: chartsDb.getTimeToSolveDistribution,
+      getArcadeStreakDistribution: chartsDb.getArcadeStreakDistribution,
+      getOpeningGuessesFrequency: chartsDb.getOpeningGuessesFrequency,
+      getFailedWordsFrequency: chartsDb.getFailedWordsFrequency,
+      getRunDeathReasonFrequency: chartsDb.getRunDeathReasonFrequency,
+      getAnyCounter: chartsDb.getAnyCounter,
+      getAnyAvgStat: chartsDb.getAnyAvgStat,
+      getHardestWordsLeaderboard: chartsDb.getHardestWordsLeaderboard,
+      getBestRunTrophyCard: chartsDb.getBestRunTrophyCard,
+    };
+  })
   // `provide` (not `provideMerge`) is deliberate: makeRpcHandler must claim only the Rpc.ToHandler output, never the DB services themselves
-}).pipe(Layer.provide(Layer.mergeAll(TelemetryDB.layer, ChartsDB.layer)));
+).pipe(Layer.provide(Layer.mergeAll(TelemetryDB.layer, ChartsDB.layer)));
 
 export const handler = makeRpcHandler(RpcTelemetry, RPC_TELEMETRY_PATH, RpcTelemetryLayer);

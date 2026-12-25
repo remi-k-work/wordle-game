@@ -8,13 +8,19 @@ import { fetchSpeechAudio, OpenRouter } from "@/services/open-router.server";
 // constants
 import { RPC_OVERDRIVE_HACKS_PATH } from "@/domain/constants";
 
-// Enrichment lives behind the service; this layer is wiring only
-const RpcOverdriveHacksLayer = RpcOverdriveHacks.toLayer({
-  fetchOverride: ({ theSecretWord, wordDefinition, theRiddle, wordleGuesses, solutionsLanguage }) =>
-    Effect.flatMap(WordEnrichment, (enrichment) => enrichment.override(theSecretWord, wordDefinition, theRiddle, wordleGuesses, solutionsLanguage)),
+// Enrichment lives behind the service; resolve it once when the layer is built
+const RpcOverdriveHacksLayer = RpcOverdriveHacks.toLayer(
+  Effect.gen(function* () {
+    const enrichment = yield* WordEnrichment;
 
-  fetchOverrideAudio: fetchSpeechAudio,
-});
+    return {
+      fetchOverride: ({ theSecretWord, wordDefinition, theRiddle, wordleGuesses, solutionsLanguage }) =>
+        enrichment.override(theSecretWord, wordDefinition, theRiddle, wordleGuesses, solutionsLanguage),
+
+      fetchOverrideAudio: fetchSpeechAudio,
+    };
+  })
+);
 
 const RpcOverdriveHacksLayerWithServices = RpcOverdriveHacksLayer.pipe(Layer.provide(WordEnrichment.layer), Layer.provide(OpenRouter.layer));
 
