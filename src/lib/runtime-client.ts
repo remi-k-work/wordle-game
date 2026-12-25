@@ -12,6 +12,7 @@ import { HubTracerLayer } from "@/features/telemetry/services/hub-tracer";
 import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
 import { TelemetryWorkerLayer } from "@/features/telemetry/services/telemetry-worker";
 import { AudioPlayer } from "@/services/audio-player";
+import { SonarPing } from "@/services/sonar-ping";
 import { SpeechSynthesizer } from "@/services/speech-synthesizer";
 import { sharedAtomRegistry } from "@/ui/atom-registry-provider";
 
@@ -50,6 +51,7 @@ export const makeMainLayer = (overrides: MainLayerOverrides = {}) =>
     telemetryReadyLayer(overrides.telemetryRpc ?? RpcTelemetryClient.layer),
     TelemetryTracker.layer,
     AudioPlayer.layer,
+    SonarPing.layer,
     SpeechSynthesizer.layer,
     makeAtomReadyLayer(overrides)
   );
