@@ -9,7 +9,7 @@ import { WORD_CHALLENGE_DELAYS } from "@/features/game/machines/word-challenge/c
 
 const makeTestMachine = () => {
   const runSession = makeRunSessionPeerFake();
-  const telemetry = makeGameTelemetryFake({ sessionId: "test-session", solutionsLanguage: "En" });
+  const telemetry = makeGameTelemetryFake();
   return {
     layer: Layer.mergeAll(runSession.layer, telemetry.layer),
     runSessionEvents: runSession.events,

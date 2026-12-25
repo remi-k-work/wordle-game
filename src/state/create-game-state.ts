@@ -111,8 +111,8 @@ export const createGameState = (
     Layer.succeed(Toast, { showToast: options.showToast })
   );
 
-  // The game runtime extends the base layer with this instance's peers, sharing the base memo map.
-  const gameRuntime = runtime.factory((get) => Layer.merge(gameLayer, get(runtime.layer)));
+  // The game runtime builds this instance's peers over the base layer, sharing its services and memo map.
+  const gameRuntime = runtime.factory((get) => gameLayer.pipe(Layer.provideMerge(get(runtime.layer))));
 
   // Global machines
   const { snapshot: modalMachineAtom, send: modalMachineSendAtom } = createMachineState(modalMachine, createActorAtoms(gameRuntime, modalMachine));

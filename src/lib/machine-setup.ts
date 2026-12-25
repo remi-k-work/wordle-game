@@ -2,7 +2,6 @@
 import type { Effect, Schema } from "effect";
 import type { AtomRegistry } from "effect/reactivity";
 import type { EffectActionArgs, EffectSchema } from "@xstate/effect";
-import type { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
 import type { EventObject, MachineContext } from "xstate";
 
 // The single argument a named action receives at runtime: exactly the params it
@@ -10,9 +9,9 @@ import type { EventObject, MachineContext } from "xstate";
 // `self`, which this codebase passes inside every params object by convention
 export type ActionArgs<TParams extends EffectSchema> = Schema.Schema.Type<TParams> & Pick<EffectActionArgs, "self">;
 
-// Pinned action signatures avoid an inference cycle; every action also carries the atom registry, telemetry tracker, and R peers.
+// Pinned action signatures avoid an inference cycle; every action also carries the atom registry and its declared R peers.
 export type ActionImplementations<TSchemas extends Record<string, { params: EffectSchema }>, R = never> = {
-  [K in keyof TSchemas]: (args: ActionArgs<TSchemas[K]["params"]>) => Effect.Effect<void, unknown, R | AtomRegistry.AtomRegistry | TelemetryTracker>;
+  [K in keyof TSchemas]: (args: ActionArgs<TSchemas[K]["params"]>) => Effect.Effect<void, unknown, R | AtomRegistry.AtomRegistry>;
 };
 
 // The subset of the transition args a guard receives; guards in this codebase

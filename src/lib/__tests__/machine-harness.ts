@@ -2,16 +2,13 @@ import { Effect, Layer } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { createEffectActor, createEffectLogic, waitFor } from "@xstate/effect";
 import { sendAndAwait } from "@xstate/effect/test";
-import { TelemetryTracker } from "@/features/telemetry/services/telemetry-tracker";
-import { freshMetricRegistry } from "@/features/telemetry/services/__tests__/fresh-metric-registry";
-import type { Metric } from "effect";
 import type { AnyActorLogic, EventFromLogic, SnapshotFrom } from "xstate";
 import type { EffectActor, EffectActorOptions, EffectSourceArgs, RequirementsFrom } from "@xstate/effect";
 import type { Scope } from "effect";
 
-const machineTestLayer = Layer.mergeAll(AtomRegistry.layer, TelemetryTracker.layer, freshMetricRegistry);
+const machineTestLayer = AtomRegistry.layer;
 
-type MachineTestServices = AtomRegistry.AtomRegistry | TelemetryTracker | Metric.MetricRegistry;
+type MachineTestServices = AtomRegistry.AtomRegistry;
 type PeerRequirements<TLogic extends AnyActorLogic> = Exclude<RequirementsFrom<TLogic>, MachineTestServices>;
 
 export const hangLogic = createEffectLogic((_args: EffectSourceArgs<unknown>) => Effect.never);

@@ -18,7 +18,6 @@ import type { Events as RunSessionEvents, RunResult, RunSession } from "@/featur
 import type { Events as WordChallengeEvents, WordChallenge } from "@/features/game/machines/word-challenge/models";
 import type { Events as GameDataEvents, GameData } from "@/features/game/machines/game-data/models";
 import type { Events as WordMetaEvents, WordMeta } from "@/features/game/machines/word-meta/models";
-import type { TelemetryAttributes } from "@/features/telemetry/services/telemetry-tracker";
 import type { ToastMessage } from "@/services/toast";
 import { INITIAL_RUN_SESSION } from "@/features/game/machines/run-session/constants";
 
@@ -114,8 +113,15 @@ export const makeGameCommandsFake = () => {
   return { layer, calls };
 };
 
-export const makeGameTelemetryFake = (attributes: TelemetryAttributes = { sessionId: "test-session", solutionsLanguage: "En" }) => ({
-  layer: Layer.succeed(GameTelemetry, { readAttributes: Effect.succeed(attributes) }),
+export const makeGameTelemetryFake = () => ({
+  layer: Layer.succeed(GameTelemetry, {
+    trackStartedNewRun: Effect.void,
+    trackForfeitedRun: () => Effect.void,
+    trackValidGuessSubmitted: () => Effect.void,
+    trackInvalidGuessSubmitted: Effect.void,
+    trackWordWon: () => Effect.void,
+    trackWordLost: () => Effect.void,
+  }),
 });
 
 export const makeToastFake = () => {

@@ -18,7 +18,7 @@ const makeTestMachine = () => {
   const highScore = makeHighScorePeerFake();
   const runSession = makeRunSessionPeerFake();
   const settings = makeGameSettingsPeerFake({ solutionsLanguage: "En" });
-  const telemetry = makeGameTelemetryFake({ sessionId: "test-session", solutionsLanguage: "En" });
+  const telemetry = makeGameTelemetryFake();
   const layer = Layer.mergeAll(commands.layer, highScore.layer, runSession.layer, settings.layer, telemetry.layer);
 
   return {
