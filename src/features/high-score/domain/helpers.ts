@@ -2,6 +2,14 @@
 import { Array, Option } from "effect";
 import { calculatePotentialScoreFromElapsed } from "@/features/game/domain/game-logic";
 import { getBasePointsPerTurn, getSpeedMultiplier } from "@/features/game/domain/helpers";
+import { PLAYER_NAME_LENGTH } from "./models";
+
+// Masks typed input to the uppercase ASCII letters the PlayerName schema accepts
+export const sanitizePlayerInitials = (typed: string) =>
+  typed
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "")
+    .slice(0, PLAYER_NAME_LENGTH);
 
 // Compare a candidate run against the tail (last/10th) entry of the top-10 list
 const beatsTop10Tail = <T extends { score: number; streak: number }>(top10: ReadonlyArray<T>, score: number, streak: number) =>

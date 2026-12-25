@@ -4,6 +4,8 @@ import { useState } from "react";
 // services, features, and other libraries
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { highScoreIsSubmittingAtom, highScoreMachineSendAtom } from "@/state/production";
+import { sanitizePlayerInitials } from "@/features/high-score/domain/helpers";
+import { PLAYER_NAME_LENGTH } from "@/features/high-score/domain/models";
 import { useGT } from "gt-react";
 
 // components
@@ -18,23 +20,13 @@ import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
 // types
 import type { SubmitEvent } from "react";
 
-// constants
-const INITIALS_LENGTH = 3;
-
-// The one rule that turns typed input into the arcade initials the form stores and submits
-const sanitizeInitials = (typed: string) =>
-  typed
-    .toUpperCase()
-    .replace(/[^A-Z]/g, "")
-    .slice(0, INITIALS_LENGTH);
-
 export function Initials() {
   const highScoreMachineEvent = useAtomSet(highScoreMachineSendAtom);
   const [initials, setInitials] = useState("");
   const gt = useGT();
 
   const isSubmitting = useAtomValue(highScoreIsSubmittingAtom);
-  const canSubmit = initials.length === INITIALS_LENGTH && !isSubmitting;
+  const canSubmit = initials.length === PLAYER_NAME_LENGTH && !isSubmitting;
 
   // A single submit path: the button's `type="submit"` and the Enter key in the
   // input both reach `onSubmit`, so the dispatch and its guard live in one place
@@ -49,11 +41,11 @@ export function Initials() {
       <Input
         className="input text-center text-2xl"
         size={5}
-        maxLength={INITIALS_LENGTH}
+        maxLength={PLAYER_NAME_LENGTH}
         placeholder="AAA"
         aria-label={gt("Enter your arcade initials")}
         value={initials}
-        onChange={(ev) => setInitials(sanitizeInitials(ev.target.value))}
+        onChange={(ev) => setInitials(sanitizePlayerInitials(ev.target.value))}
         disabled={isSubmitting}
       />
 
