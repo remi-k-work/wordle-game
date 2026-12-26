@@ -1,5 +1,5 @@
 // services, features, and other libraries
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import { createActorAtoms } from "@xstate/effect/atom";
 import { createMachineState } from "@/lib/machine-atoms";
@@ -54,6 +54,14 @@ interface PeerBindings {
 
 type PeerKey = keyof PeerBindings;
 
+// A peer layer was built before the instance bound its data surface — a composition-root
+// wiring fault. Carries its own message because, unlike the codebase's other typed errors,
+// this one is never logged at a call site: it surfaces as an unhandled defect
+class UnboundPeerError extends Schema.TaggedError<UnboundPeerError, { readonly brand: unique symbol }>()("UnboundPeerError", {
+  key: Schema.String,
+  message: Schema.String,
+}) {}
+
 // Builds one game instance in dependency order
 export const createGameState = (
   runtime: typeof RuntimeAtom,
@@ -65,7 +73,7 @@ export const createGameState = (
   const peers: Partial<PeerBindings> = {};
   const requirePeer = <K extends PeerKey>(key: K): PeerBindings[K] => {
     const peer = peers[key];
-    if (peer === undefined) throw new Error(`Game instance peer "${key}" is not bound yet`);
+    if (peer === undefined) throw new UnboundPeerError({ key, message: `Game instance peer "${key}" is not bound yet` });
     return peer;
   };
 
