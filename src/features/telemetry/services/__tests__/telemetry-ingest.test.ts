@@ -151,7 +151,7 @@ describe("TelemetryIngest", () => {
       assert.strictEqual(pulse.instanceId, WORKER_INSTANCE_ID);
       assert.strictEqual(pulse.solutionsLanguage, "En");
       assert.strictEqual(pulse.metricName, "testCounter");
-      assert.deepStrictEqual(JSON.parse(String(pulse.metricPayload)), { count: 1, incremental: true });
+      assert.deepStrictEqual(JSON.parse(pulse.metricPayload), { count: 1, incremental: true });
     }).pipe(Effect.provide(layer));
   });
 
