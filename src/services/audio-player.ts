@@ -12,27 +12,38 @@ class AudioPlaybackError extends Schema.TaggedError<AudioPlaybackError, { readon
   cause: Schema.Defect(),
 }) {}
 
-// Resolves when the element finishes playing or fails; the listener cleanup runs
-// on interruption (a new playback or runtime shutdown) as well as on settlement
-const waitForPlaybackEnd = (audio: HTMLAudioElement) =>
-  Effect.callback<void>((resume) => {
+// Starts playback only after registering completion listeners, so a short clip
+// cannot finish between `play()` resolving and the service beginning to listen
+const playThroughCompletion = (audio: HTMLAudioElement) =>
+  Effect.callback<void, AudioPlaybackError>((resume) => {
+    let completed = false;
+
     const cleanup = () => {
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("error", onError);
     };
+    function finish(result: Effect.Effect<void, AudioPlaybackError>) {
+      if (completed) return;
+      completed = true;
+      cleanup();
+      resume(result);
+    }
     function onEnded() {
-      finish();
+      finish(Effect.void);
     }
     function onError() {
-      finish();
-    }
-    function finish() {
-      cleanup();
-      resume(Effect.void);
+      finish(Effect.fail(new AudioPlaybackError({ cause: audio.error ?? new Error("Audio playback failed.") })));
     }
 
     audio.addEventListener("ended", onEnded);
     audio.addEventListener("error", onError);
+
+    try {
+      void audio.play().catch((cause) => finish(Effect.fail(new AudioPlaybackError({ cause }))));
+    } catch (cause) {
+      finish(Effect.fail(new AudioPlaybackError({ cause })));
+    }
+
     return Effect.sync(cleanup);
   });
 
@@ -88,16 +99,7 @@ export class AudioPlayer extends Context.Service<AudioPlayer>()("AudioPlayer", {
               Effect.gen(function* () {
                 audio.src = url;
 
-                yield* Effect.tryPromise({
-                  try: () => audio.play(),
-                  catch: (cause) => new AudioPlaybackError({ cause }),
-                }).pipe(
-                  Effect.matchEffect({
-                    // A rejected play holds no audio: the finalizer frees the URL right away
-                    onFailure: (error) => Effect.logWarning("Audio playback failed.", error),
-                    onSuccess: () => waitForPlaybackEnd(audio),
-                  })
-                );
+                yield* playThroughCompletion(audio).pipe(Effect.catchTag("AudioPlaybackError", (error) => Effect.logWarning("Audio playback failed.", error)));
               }),
             (unsubscribe) =>
               Effect.sync(() => {

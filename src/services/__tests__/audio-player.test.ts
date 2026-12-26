@@ -1,11 +1,12 @@
 import { afterEach, assert, describe, it, vi } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Logger } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { AudioPlayer } from "@/services/audio-player";
 
 class FakeAudio {
   static instances: Array<FakeAudio> = [];
   static rejectPlay = false;
+  static endDuringPlay = false;
 
   preload = "";
   src = "";
@@ -23,6 +24,7 @@ class FakeAudio {
   play() {
     this.playCalls += 1;
     this.paused = false;
+    if (FakeAudio.endDuringPlay) this.emit("ended");
     return FakeAudio.rejectPlay ? Promise.reject(new Error("playback blocked")) : Promise.resolve();
   }
 
@@ -63,6 +65,7 @@ class FakeAudio {
 const setup = () => {
   FakeAudio.instances = [];
   FakeAudio.rejectPlay = false;
+  FakeAudio.endDuringPlay = false;
   vi.stubGlobal("window", {});
   vi.stubGlobal("Audio", FakeAudio);
 
@@ -169,6 +172,50 @@ describe("AudioPlayer", () => {
       assert.strictEqual(audio.listenerCount("ended"), 0);
       assert.isTrue(revokeObjectURL.mock.calls.some(([url]) => url === "blob:test-1"));
     }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("does not miss a completion event that fires as playback starts", () => {
+    const { layer, revokeObjectURL } = setup();
+    FakeAudio.endDuringPlay = true;
+
+    return Effect.gen(function* () {
+      const player = yield* AudioPlayer;
+
+      yield* player.play(Uint8Array.from([1]), Atom.make(1));
+      yield* settle;
+
+      const audio = FakeAudio.instances[0];
+      assert.strictEqual(audio.playCalls, 1);
+      assert.strictEqual(audio.src, "");
+      assert.strictEqual(audio.loadCalls, 1);
+      assert.strictEqual(audio.listenerCount("ended"), 0);
+      assert.strictEqual(audio.listenerCount("error"), 0);
+      assert.deepStrictEqual(revokeObjectURL.mock.calls, [["blob:test-1"]]);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("logs media errors and releases playback resources", () => {
+    const { layer, revokeObjectURL } = setup();
+    let logCount = 0;
+    const recorder = Logger.make<unknown, void>(() => {
+      logCount += 1;
+    });
+
+    return Effect.gen(function* () {
+      const player = yield* AudioPlayer;
+
+      yield* player.play(Uint8Array.from([1]), Atom.make(1));
+      yield* settle;
+
+      const audio = FakeAudio.instances[0];
+      audio.emit("error");
+      yield* settle;
+
+      assert.strictEqual(logCount, 1);
+      assert.strictEqual(audio.src, "");
+      assert.strictEqual(audio.loadCalls, 1);
+      assert.isTrue(revokeObjectURL.mock.calls.some(([url]) => url === "blob:test-1"));
+    }).pipe(Effect.provide(Layer.mergeAll(layer, Logger.layer([recorder]))));
   });
 
   it.effect("releases the Blob URL when volume subscription setup fails", () => {
