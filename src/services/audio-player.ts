@@ -71,39 +71,44 @@ export class AudioPlayer extends Context.Service<AudioPlayer>()("AudioPlayer", {
 
       // Copy defensively: keeps the atom's buffer replayable (a fresh copy is
       // also ArrayBuffer-backed, which is a valid BlobPart without a cast)
-      const url = URL.createObjectURL(new Blob([new Uint8Array(audioBuffer)], { type: "audio/mpeg" }));
-      const unsubscribe = registry.subscribe(
-        volumeAtom,
-        (voiceVolume) => {
-          audio.volume = voiceVolume;
-        },
-        { immediate: true }
-      );
+      const playback = Effect.acquireUseRelease(
+        Effect.sync(() => URL.createObjectURL(new Blob([new Uint8Array(audioBuffer)], { type: "audio/mpeg" }))),
+        (url) =>
+          Effect.acquireUseRelease(
+            Effect.sync(() =>
+              registry.subscribe(
+                volumeAtom,
+                (voiceVolume) => {
+                  audio.volume = voiceVolume;
+                },
+                { immediate: true }
+              )
+            ),
+            () =>
+              Effect.gen(function* () {
+                audio.src = url;
 
-      const playback = Effect.gen(function* () {
-        audio.src = url;
-
-        yield* Effect.tryPromise({
-          try: () => audio.play(),
-          catch: (cause) => new AudioPlaybackError({ cause }),
-        }).pipe(
-          Effect.matchEffect({
-            // A rejected play holds no audio: the finalizer frees the URL right away
-            onFailure: (error) => Effect.logWarning("Audio playback failed.", error),
-            onSuccess: () => waitForPlaybackEnd(audio),
-          })
-        );
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => {
-            audio.pause();
-            unsubscribe();
-            URL.revokeObjectURL(url);
-            audio.removeAttribute("src");
-            audio.load();
-          })
-        )
-      );
+                yield* Effect.tryPromise({
+                  try: () => audio.play(),
+                  catch: (cause) => new AudioPlaybackError({ cause }),
+                }).pipe(
+                  Effect.matchEffect({
+                    // A rejected play holds no audio: the finalizer frees the URL right away
+                    onFailure: (error) => Effect.logWarning("Audio playback failed.", error),
+                    onSuccess: () => waitForPlaybackEnd(audio),
+                  })
+                );
+              }),
+            (unsubscribe) =>
+              Effect.sync(() => {
+                audio.pause();
+                unsubscribe();
+                audio.removeAttribute("src");
+                audio.load();
+              })
+          ),
+        (url) => Effect.sync(() => URL.revokeObjectURL(url))
+      ).pipe(Effect.catchDefect((defect) => Effect.logError("Audio playback failed.", defect)));
 
       // startImmediately keeps `audio.play()` in the click's user-activation window
       const fiber = yield* Effect.forkIn(playback, scope, { startImmediately: true });

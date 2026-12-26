@@ -171,6 +171,22 @@ describe("AudioPlayer", () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect("releases the Blob URL when volume subscription setup fails", () => {
+    const { registry, layer, revokeObjectURL } = setup();
+    const subscribe = vi.spyOn(registry, "subscribe").mockImplementation(() => {
+      throw new Error("subscription failed");
+    });
+
+    return Effect.gen(function* () {
+      const player = yield* AudioPlayer;
+      yield* player.play(Uint8Array.from([1]), Atom.make(1));
+      yield* settle;
+
+      assert.lengthOf(subscribe.mock.calls, 1);
+      assert.deepStrictEqual(revokeObjectURL.mock.calls, [["blob:test-1"]]);
+    }).pipe(Effect.provide(layer));
+  });
+
   it.effect("does nothing for an empty buffer or an unsupported environment", () => {
     const { layer } = setup();
 
