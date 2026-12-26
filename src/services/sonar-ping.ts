@@ -18,9 +18,9 @@ const PING_KEYFRAMES = {
 };
 const PING_OPTIONS = { duration: MOTION_TOKENS.duration.slow, ease: MOTION_TOKENS.easing.sharp };
 const PULSE_KEYFRAMES = { boxShadow: ["none", "0 0 12px var(--color-accent)", "none"] };
-const PULSE_OPTIONS = { duration: MOTION_TOKENS.duration.crawl * 2, repeat: Infinity, ease: "easeInOut" };
+const PULSE_OPTIONS = { duration: MOTION_TOKENS.duration.crawl * 2, repeat: Infinity, ease: "easeInOut" as const };
 
-const startAnimation = (element: HTMLElement, keyframes: Record<string, unknown>, options: Record<string, unknown>) =>
+const startAnimation = (element: HTMLElement, keyframes: typeof PING_KEYFRAMES | typeof PULSE_KEYFRAMES, options: typeof PING_OPTIONS | typeof PULSE_OPTIONS) =>
   Effect.try({
     try: () => animate(element, keyframes, options),
     catch: (cause) => new SonarPingError({ cause }),
@@ -44,15 +44,16 @@ const clearInlineStyles = (element: HTMLElement) =>
 // animations and clears the element's inline styles
 export class SonarPing extends Context.Service<SonarPing>()("SonarPing", {
   make: Effect.succeed({
-    play: Effect.fn("SonarPing.play")(function* (element: HTMLElement) {
-      return yield* Effect.gen(function* () {
+    play: Effect.fn("SonarPing.play")(
+      function* (element: HTMLElement) {
         const ping = yield* startAnimation(element, PING_KEYFRAMES, PING_OPTIONS);
         yield* waitForAnimation(ping).pipe(Effect.ensuring(Effect.sync(() => ping.stop())));
 
         const pulse = yield* startAnimation(element, PULSE_KEYFRAMES, PULSE_OPTIONS);
         return yield* Effect.never.pipe(Effect.ensuring(Effect.sync(() => pulse.stop())));
-      }).pipe(Effect.ensuring(clearInlineStyles(element)));
-    }),
+      },
+      (effect, element) => effect.pipe(Effect.ensuring(clearInlineStyles(element)))
+    ),
   } as const),
 }) {
   // Production: `make` as-is — browser animation globals are used at call time
