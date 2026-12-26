@@ -2,7 +2,9 @@
 import { Array, Option } from "effect";
 import { calculatePotentialScoreFromElapsed } from "@/features/game/domain/game-logic";
 import { getBasePointsPerTurn, getSpeedMultiplier } from "@/features/game/domain/helpers";
-import { PLAYER_NAME_LENGTH } from "./models";
+
+// constants
+import { PLAYER_NAME_LENGTH } from "./constants";
 
 // Masks typed input to the uppercase ASCII letters the PlayerName schema accepts
 export const sanitizePlayerInitials = (typed: string) =>

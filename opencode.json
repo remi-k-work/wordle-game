@@ -66,9 +66,6 @@
         "headerTimeout": false,
         "chunkTimeout": 180000
       },
-      "body": {
-        "max_tokens": 8192
-      },
       "models": {
         "qwen/qwen4-35b-a3b": {
           "name": "qwen/qwen4-35b-a3b",

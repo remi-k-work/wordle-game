@@ -5,7 +5,6 @@ import { useState } from "react";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { highScoreIsSubmittingAtom, highScoreMachineSendAtom } from "@/state/production";
 import { sanitizePlayerInitials } from "@/features/high-score/domain/helpers";
-import { PLAYER_NAME_LENGTH } from "@/features/high-score/domain/models";
 import { useGT } from "gt-react";
 
 // components
@@ -19,6 +18,9 @@ import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
 
 // types
 import type { SubmitEvent } from "react";
+
+// constants
+import { PLAYER_NAME_LENGTH } from "@/features/high-score/domain/constants";
 
 export function Initials() {
   const highScoreMachineEvent = useAtomSet(highScoreMachineSendAtom);
