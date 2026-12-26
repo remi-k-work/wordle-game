@@ -12,7 +12,7 @@ export class AddGlobalPulse extends Schema.Class<AddGlobalPulse, { readonly bran
   metricName: Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(50)),
   // The already-encoded JSON payload from the worker (a JSON string, written
   // into the JSONB column as-is by the pg client's transformJson)
-  metricPayload: Schema.String,
+  metricPayload: Schema.Unknown,
 }) {}
 
 export class AddArcadeRunSummary extends Schema.Class<AddArcadeRunSummary, { readonly brand: unique symbol }>("AddArcadeRunSummary")({
