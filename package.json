@@ -36,8 +36,8 @@
     "@effect/platform-browser": "^4.2.2",
     "@effect/platform-node": "^4.2.2",
     "@effect/sql-pg": "^4.2.2",
-    "@fontsource-variable/roboto": "^5.3.1",
-    "@fontsource-variable/roboto-slab": "^5.3.1",
+    "@fontsource-variable/roboto": "^6.0.0",
+    "@fontsource-variable/roboto-slab": "^6.0.0",
     "@heroicons/react": "^2.2.0",
     "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-start": "^1.170.3",
@@ -58,10 +58,10 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
-    "@effect/tsgo": "^0.79.0",
+    "@effect/tsgo": "^0.80.0",
     "@effect/vitest": "^4.2.2",
     "@tailwindcss/vite": "^4.3.5",
-    "@testcontainers/postgresql": "^12.2.3",
+    "@testcontainers/postgresql": "^12.2.4",
     "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -71,12 +71,12 @@
     "gt": "^2.29.2",
     "tailwindcss": "^4",
     "typescript": "^7.1.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
-    "vite-plus": "1.11.1",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+    "vite-plus": "1.12.0",
     "vitest": "5.1.2"
   },
   "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vitest": "5.1.2"
   }
 }
